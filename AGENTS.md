@@ -45,7 +45,10 @@ AI는 후보·설명, 계산은 코드, 결정은 사람. 배출량 숫자를 LL
 
 ## 에이전트 오케스트레이션 (ADR 0002)
 
-사용자는 에이전트 사이에서 내용을 전달하지 않는다. Claude Code가 오케스트레이터로서 다른 CLI를 비대화형으로 실행하고, 결과는 `docs/tasks/` 파일로 주고받는다. 양식은 [docs/tasks/README.md](docs/tasks/README.md)를 따른다.
+사용자는 에이전트 사이에서 내용을 전달하지 않는다. Claude Code가 오케스트레이터로서 작업을 전달하고, 결과는 `docs/tasks/` 파일로 주고받는다. 양식은 [docs/tasks/README.md](docs/tasks/README.md)를 따른다.
+
+- **구현(Codex)**: herdr 패널에서 실행한다. 사용자가 진행 상황을 화면으로 보고, 완료 시 Windows 시스템 알림을 받는다.
+- **리뷰(agy)**: 헤드리스 `agy -p`로 실행한다. 대화형 agy 패널은 셸 명령마다 사람 승인을 기다려 무인 리뷰에 쓸 수 없다 (ADR 0002 시험 결과).
 
 ### 역할
 
@@ -61,19 +64,36 @@ AI는 후보·설명, 계산은 코드, 결정은 사람. 배출량 숫자를 LL
 
 1. Claude Code가 `docs/tasks/T-xx_지시문.md`를 쓰고 커밋한다. 커밋하지 않은 파일은 워크트리에 보이지 않는다.
 2. 작업마다 워크트리를 만든다: `git worktree add C:\dev\ghg\GHG_Scope3-wt\T-xx -b task/T-xx`
-3. Codex를 백그라운드로 실행한다. 서로 독립된 작업은 동시에 실행해도 된다.
-4. 완료 알림을 받으면 요청서를 읽고, 리뷰어를 실행한다.
+3. 작업마다 herdr 워크스페이스를 만들고 Codex를 띄운다. 서로 독립된 작업은 워크스페이스를 따로 만들어 동시에 실행해도 된다.
+4. `herdr agent prompt … --wait`로 지시문을 전달한다. 완료 알림이 사용자에게 가고, 오케스트레이터는 요청서를 읽고 리뷰어(헤드리스 `agy -p`)를 실행한다. 리뷰 뒤 `git status`로 리뷰어가 파일을 건드리지 않았는지 확인한다.
+   - Codex가 `blocked`가 되면 `herdr agent read`로 이유를 읽고 사용자에게 알린다. **에이전트의 권한·신뢰 프롬프트를 오케스트레이터가 대신 승인하지 않는다.** 자동 모드 보안 검사가 거부한다.
+   - 폴더 신뢰 확인(`Trust this folder?`)은 사용자가 herdr 화면에서 직접 Enter를 눌러 통과시킨다. 새 워크트리 경로마다 뜨는지는 `확인 필요`다.
 5. 리뷰가 "수정 필요"면 리뷰 파일을 붙여 Codex에 다시 지시한다. 같은 작업의 재지시는 2회까지 한다. 그래도 통과하지 못하면 사용자에게 묻는다.
 6. 리뷰가 "통과"면 병합 승인을 사용자에게 요청한다. 병합 뒤 워크트리를 지운다: `git worktree remove C:\dev\ghg\GHG_Scope3-wt\T-xx`
 7. 각 단계를 `docs/tasks/LOG.md`에 한 줄씩 기록한다.
 
-### 실행 명령 (codex-cli 0.163.0에서 확인)
+### 실행 명령 (herdr 0.9.5, codex-cli 0.163.0, agy 1.4.7에서 확인)
+
+herdr는 설치 직후 열려 있던 셸의 PATH에 없을 수 있다. 그럴 때는 `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`로 갱신한다. 사용자가 herdr 화면을 보려면 별도 터미널 창에서 `herdr`를 실행해 같은 세션에 붙는다.
 
 ```powershell
-# 구현: 워크트리 안에서만 쓰기 허용, 마지막 메시지를 파일로 저장
+# 구현 1) 작업 워크트리 폴더로 herdr 워크스페이스 생성 → 출력 JSON의 root_pane.pane_id를 쓴다
+herdr workspace create --cwd C:\dev\ghg\GHG_Scope3-wt\T-xx --label T-xx --focus
+
+# 구현 2) 그 패널에 Codex 시작. 쓰기는 워크트리 안으로 제한. 모델은 -m으로 명시
+herdr agent start codex-T-xx --kind codex --pane <pane_id> --timeout 90000 -- -m gpt-6-luna -s workspace-write -c model_reasoning_effort="medium"
+
+# 구현 3) 지시문 전달. --wait는 idle/done/blocked 중 하나가 될 때까지 기다린다
+herdr agent prompt codex-T-xx "docs/tasks/T-xx_지시문.md를 읽고 수행한 뒤 docs/tasks/T-xx_요청서.md를 써라" --wait --timeout 1800000
+
+# 구현 4) 결과 읽기, 상태 확인
+herdr agent read codex-T-xx --source recent-unwrapped --lines 60
+herdr agent get codex-T-xx
+
+# 구현 대체 (herdr를 쓸 수 없을 때): 헤드리스. 화면에는 보이지 않는다
 codex exec -C C:\dev\ghg\GHG_Scope3-wt\T-xx -s workspace-write -m gpt-6-luna -o C:\dev\ghg\GHG_Scope3-wt\T-xx\docs\tasks\T-xx_codex-last.md "docs/tasks/T-xx_지시문.md를 읽고 수행한 뒤 docs/tasks/T-xx_요청서.md를 써라"
 
-# 리뷰: 읽기 전용 계획 모드. 결과는 표준 출력으로 받아 파일로 저장
+# 리뷰: 헤드리스 agy. 결과는 표준 출력으로 받아 파일로 저장
 agy -p "docs/tasks/T-xx_지시문.md의 완료 조건 기준으로 task/T-xx 브랜치의 diff를 리뷰하고, docs/tasks/README.md의 리뷰 양식으로 답하라" --model gemini-4-argon-medium --mode plan --print-timeout 600s | Out-File -Encoding utf8 docs\tasks\T-xx_리뷰.md
 
 # 리뷰 대체 (agy 불가 시)
@@ -83,16 +103,18 @@ codex exec review
 - 모델은 `-m`으로 명시한다. 사용자 전역 설정(`~/.codex/config.toml`)의 `gpt-5.5`는 현재 모델 목록(`codex debug models`)에 없어 ChatGPT 계정에서 400 오류가 난다 (2026-10-26 확인). 목록에 있는 모델은 `gpt-6-luna`, `gpt-5.6-terra`, `gpt-5.6-luna`이다.
 - `agy` 1.4.7 (2026-10-26 확인). 설치 경로 `C:\Users\leeej\AppData\Local\agy\bin\agy.exe`. 설치 직후 열려 있던 세션은 PATH를 못 읽으므로 새 세션이나 `$env:Path` 갱신이 필요하다.
   - 모델은 `--model`로 명시한다. 교차 리뷰의 목적상 Claude 계열이 아닌 `gemini-4-argon-medium`을 쓴다. 목록은 `agy models`.
-  - `--mode plan`을 쓴다. 쓰기·셸 실행이 어디까지 막히는지는 확인하지 않았다 (`확인 필요`). 그래서 리뷰어가 테스트를 실행할 수 있는지도 `확인 필요`다.
+  - `--mode plan`을 쓴다. 단 plan 모드는 **읽기 전용이 아니다**: 파일 생성이 권한 요청 없이 실행됐다 (2026-10-26 확인, 대화형 패널). 셸 명령은 권한을 묻는다. 헤드리스 `-p`에서 셸 명령이 어떻게 처리되는지는 `확인 필요`다. 리뷰어의 쓰기 금지는 plan 모드가 아니라 지시문 규칙과 리뷰 후 `git status` 확인으로 지킨다.
   - `--dangerously-skip-permissions`는 쓰지 않는다.
   - 모델 목록에 `claude-*`와 `gpt-oss-*`도 있지만, 같은 계열 리뷰를 피하려고 쓰지 않는다.
+- herdr 시험 결과 (2026-10-26): `herdr agent prompt … --wait`는 작은 작업 기준 37초 만에 `done`으로 반환했고 응답 회수가 됐다. `--wait`를 `--timeout` 없이 쓰면 무한정 기다릴 수 있으므로 항상 `--timeout`(ms)을 준다.
+- herdr의 `agent start`는 패널이 셸 프롬프트 상태일 때만 된다. 패널 분할은 `herdr pane split <pane_id> --direction right|down --cwd <경로> --no-focus`.
 - `--dangerously-bypass-approvals-and-sandbox`는 쓰지 않는다.
 - `codex exec --worktree`(Codex 관리 워크트리)는 쓰지 않는다. 위치와 브랜치를 오케스트레이터가 정한다.
 
 ### 작업자·리뷰어 규칙
 
 - 지시문의 "범위" 밖 파일은 고치지 않는다.
-- 막히면 추측으로 진행하지 않는다. 요청서에 `상태: 막힘`과 결정이 필요한 점을 적고 멈춘다. 비대화형 실행이라 사용자에게 물을 수 없기 때문이다.
+- 막히면 추측으로 진행하지 않는다. 요청서에 `상태: 막힘`과 결정이 필요한 점을 적고 멈춘다. 오케스트레이션 중에는 사용자에게 즉답을 구할 수 없기 때문이다.
 - 지시와 달라진 점, 확인 못 한 것은 요청서에 숨기지 않고 적는다.
 - 리뷰어는 코드를 고치지 않는다. 판정과 근거만 쓴다.
 - 커밋은 작업자가 자기 브랜치(`task/T-xx`)에만 한다. `main` 병합은 사용자 승인 후 Claude Code만 한다. push는 하지 않는다.
