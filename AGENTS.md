@@ -1,0 +1,105 @@
+# GHG_Scope3 — 에이전트 공통 규칙
+
+AI를 활용한 GHG Protocol Scope3 배출량 산정·검증 도구. 포트폴리오 프로토타입(사업화 확장 여지).
+이 파일이 모든 에이전트(Claude Code 서브에이전트, Codex, Cursor 등)의 규칙 원본이다. `CLAUDE.md`는 이 파일을 불러오기만 한다.
+
+## 먼저 읽을 것
+
+1. `docs/adr/` — 확정된 결정. 특히 `0001-project-scope-and-research-plan.md`(범위·사용자·기준 문헌·일정)
+2. `docs/research/_index.md` — 조사 문서 목록과 상태 (로컬 전용, gitignore)
+3. `docs/research/_sources.md` — 출처 목록과 확인 여부 (로컬 전용, gitignore)
+   - 워크트리에는 gitignore된 파일이 없다. 워크트리에서는 절대경로 `C:\dev\ghg\GHG_Scope3\docs\research\`로 읽기만 한다.
+4. `GLOSSARY.md` — 있으면 그 용어를 쓴다
+
+## 역할 분담
+
+AI는 후보·설명, 계산은 코드, 결정은 사람. 배출량 숫자를 LLM이 직접 계산하지 않는다.
+
+## 소통 규칙
+
+- 산정식·지표·비교 축을 정하거나 실험을 시작하기 전에: 각 항을 풀어쓰고, 가짜 숫자로 예시 계산을 보이고, 틀릴 수 있는 경우와 발표용 KPI를 설명한다. 사용자가 "이해했다"고 하기 전에는 시작하지 않는다. 한 번에 비교하는 축이 3개를 넘으면 먼저 경고한다.
+- 중요한 결정 전에는 선택지별 장단점, 대안, 추천과 이유를 함께 낸다.
+- 처음 나오는 용어는 쓰기 전에 짧게 풀어쓴다.
+- 요청하지 않은 변경, 이미 진행한 구조의 변경은 먼저 묻는다.
+- 한국어로 건조하고 명확하게 쓴다. 설계 질문에는 규모·비용·시간을 숫자로 답하고, 추정이면 추정이라고 표시한다.
+
+## 조사·문서 규칙
+
+- 모든 주장에 출처를 단다. 출처는 `docs/research/_sources.md`에 등록하고 문서에서는 ID(예: `[S012]`)로 인용한다.
+- "없다/부족하다/공백" 같은 결론은 어느 범위를 본 결과인지 먼저 적는다. 일부만 봤으면 결론이 아니라 **가설**로 표기한다.
+- 모르는 값(배출계수, 단위, 비중, 플랫폼 기능)은 추정으로 채우지 않는다. `정보 필요`로 비워 둔다.
+- 문서에는 확인된 사실만 쓴다. 목표·미측정은 그렇게 표시한다.
+- 바뀔 수 있는 숫자는 원천 문서 한 곳에만 두고 나머지는 링크한다. 숫자가 바뀌면 grep으로 전부 찾아 한 번에 고친다.
+- 코드 동작·기록 내용을 단정하기 전에 해당 파일을 먼저 읽는다. 확인 못 했으면 `확인 필요`로 표시한다.
+- 유료 문헌(ISO 14064)은 원문을 쓰지 않는다. 공개 요약·2차 자료로 대체하고 `2차 출처`로 표시한다. 원문 발췌를 공개 경로에 두지 않는다.
+- 작업 부산물(임시 파일, 시험 결과)은 프로젝트 밖 임시 폴더에 둔다. 작업 끝에 새 파일을 점검한다.
+- 조사 문서를 만들거나 고치면 `_index.md`의 상태를 갱신한다.
+- 결정은 내린 턴에 `docs/adr/`에 기록한다.
+
+## 코드 규칙
+
+- 공통 파이프라인(입력 정리 → 분류 → 활동량 × 배출계수 계산 → 품질 점검 → 증빙)을 두고, 카테고리 모듈은 입력 스키마·허용 산정 방법·품질 점검 규칙만 정의한다. 산정 방법 모듈은 카테고리끼리 공유한다.
+- 구현하는 카테고리에 필요한 인터페이스만 만든다. 추측성 일반화(플러그인 로더 등)는 만들지 않는다.
+- 합성 데이터에는 도메인 규칙을 검사하는 assert를 같이 둔다.
+- 평가 도구는 앱과 같은 함수를 호출한다.
+
+## 에이전트 오케스트레이션 (ADR 0002)
+
+사용자는 에이전트 사이에서 내용을 전달하지 않는다. Claude Code가 오케스트레이터로서 다른 CLI를 비대화형으로 실행하고, 결과는 `docs/tasks/` 파일로 주고받는다. 양식은 [docs/tasks/README.md](docs/tasks/README.md)를 따른다.
+
+### 역할
+
+| 에이전트 | 역할 | 쓰기 권한 |
+|---|---|---|
+| Claude Code | 기획, 조사, 설계, 지시문 작성, 디스패치, 병합, 결과 확인 | 메인 체크아웃 |
+| Codex CLI | 지시문 단위 구현, 버그 수정 | 자기 워크트리만 |
+| Antigravity CLI (`agy`) | diff 리뷰, 테스트 실행, `확인 필요` 항목 독립 재확인 | 없음 (리뷰 파일만 씀) |
+
+`agy`가 설치되지 않은 동안에는 `codex exec review`로 리뷰한다. 이때 리뷰 파일에 "같은 도구 리뷰"라고 적는다.
+
+### 흐름
+
+1. Claude Code가 `docs/tasks/T-xx_지시문.md`를 쓰고 커밋한다. 커밋하지 않은 파일은 워크트리에 보이지 않는다.
+2. 작업마다 워크트리를 만든다: `git worktree add C:\dev\ghg\GHG_Scope3-wt\T-xx -b task/T-xx`
+3. Codex를 백그라운드로 실행한다. 서로 독립된 작업은 동시에 실행해도 된다.
+4. 완료 알림을 받으면 요청서를 읽고, 리뷰어를 실행한다.
+5. 리뷰가 "수정 필요"면 리뷰 파일을 붙여 Codex에 다시 지시한다. 같은 작업의 재지시는 2회까지 한다. 그래도 통과하지 못하면 사용자에게 묻는다.
+6. 리뷰가 "통과"면 병합 승인을 사용자에게 요청한다. 병합 뒤 워크트리를 지운다: `git worktree remove C:\dev\ghg\GHG_Scope3-wt\T-xx`
+7. 각 단계를 `docs/tasks/LOG.md`에 한 줄씩 기록한다.
+
+### 실행 명령 (codex-cli 0.163.0에서 확인)
+
+```powershell
+# 구현: 워크트리 안에서만 쓰기 허용, 마지막 메시지를 파일로 저장
+codex exec -C C:\dev\ghg\GHG_Scope3-wt\T-xx -s workspace-write -m gpt-6-luna -o C:\dev\ghg\GHG_Scope3-wt\T-xx\docs\tasks\T-xx_codex-last.md "docs/tasks/T-xx_지시문.md를 읽고 수행한 뒤 docs/tasks/T-xx_요청서.md를 써라"
+
+# 리뷰 (agy 미설치 시 대체)
+codex exec review
+```
+
+- 모델은 `-m`으로 명시한다. 사용자 전역 설정(`~/.codex/config.toml`)의 `gpt-5.5`는 현재 모델 목록(`codex debug models`)에 없어 ChatGPT 계정에서 400 오류가 난다 (2026-10-26 확인). 목록에 있는 모델은 `gpt-6-luna`, `gpt-5.6-terra`, `gpt-5.6-luna`이다.
+- `agy` 명령은 설치 후 `agy --help`로 확인하고 여기에 적는다 (`확인 필요`).
+- `--dangerously-bypass-approvals-and-sandbox`는 쓰지 않는다.
+- `codex exec --worktree`(Codex 관리 워크트리)는 쓰지 않는다. 위치와 브랜치를 오케스트레이터가 정한다.
+
+### 작업자·리뷰어 규칙
+
+- 지시문의 "범위" 밖 파일은 고치지 않는다.
+- 막히면 추측으로 진행하지 않는다. 요청서에 `상태: 막힘`과 결정이 필요한 점을 적고 멈춘다. 비대화형 실행이라 사용자에게 물을 수 없기 때문이다.
+- 지시와 달라진 점, 확인 못 한 것은 요청서에 숨기지 않고 적는다.
+- 리뷰어는 코드를 고치지 않는다. 판정과 근거만 쓴다.
+- 커밋은 작업자가 자기 브랜치(`task/T-xx`)에만 한다. `main` 병합은 사용자 승인 후 Claude Code만 한다. push는 하지 않는다.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues (`leeej9801-max/GHG_Scope3`), via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
