@@ -23,7 +23,13 @@ def parse_csv(path: str) -> list[dict]:
             if not name or not unit:
                 raise ValueError(f"이름 또는 단위가 비어 있습니다({line}행)")
             value = (row["탄소발자국(kg CO2 eq)"] or "").strip()
-            kgco2e = None if not value or value == "해당없음" else float(value.replace(",", ""))
+            if not value or value == "해당없음":
+                kgco2e = None
+            else:
+                try:
+                    kgco2e = float(value.replace(",", ""))
+                except ValueError as exc:
+                    raise ValueError(f"숫자가 아닌 kgco2e 값({line}행): {value!r}") from exc
             if kgco2e is not None and kgco2e < 0:
                 raise ValueError(f"음수 kgco2e({line}행)")
             rows.append({"source": SOURCE, "version": VERSION, "name": name, "category_major": major, "category_minor": (row["구분"] or "").strip(), "unit": unit, "kgco2e": kgco2e, "scope": SCOPE_BY_MAJOR[major], "raw": row})
@@ -38,6 +44,7 @@ def load(path: str, dsn: str | None = None) -> int:
     return len(rows)
 
 def main(argv: list[str]) -> None:
+    sys.stdout.reconfigure(encoding="utf-8")
     path = argv[0] if argv else os.environ.get("KEITI_CSV")
     if not path:
         raise SystemExit("CSV 경로 인자 또는 KEITI_CSV가 필요합니다")
