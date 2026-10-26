@@ -53,9 +53,9 @@ AI는 후보·설명, 계산은 코드, 결정은 사람. 배출량 숫자를 LL
 |---|---|---|
 | Claude Code | 기획, 조사, 설계, 지시문 작성, 디스패치, 병합, 결과 확인 | 메인 체크아웃 |
 | Codex CLI | 지시문 단위 구현, 버그 수정 | 자기 워크트리만 |
-| Antigravity CLI (`agy`) | diff 리뷰, 테스트 실행, `확인 필요` 항목 독립 재확인 | 없음 (리뷰 파일만 씀) |
+| Antigravity CLI (`agy`) | diff 리뷰, 테스트 실행, `확인 필요` 항목 독립 재확인 | 없음. 리뷰 결과는 표준 출력으로 내고, 오케스트레이터가 `T-xx_리뷰.md`로 저장한다 |
 
-`agy`가 설치되지 않은 동안에는 `codex exec review`로 리뷰한다. 이때 리뷰 파일에 "같은 도구 리뷰"라고 적는다.
+`agy`를 쓸 수 없는 상황(로그인 만료, 한도 소진)에는 `codex exec review`로 리뷰한다. 이때 리뷰 파일에 "같은 도구 리뷰"라고 적는다.
 
 ### 흐름
 
@@ -73,12 +73,19 @@ AI는 후보·설명, 계산은 코드, 결정은 사람. 배출량 숫자를 LL
 # 구현: 워크트리 안에서만 쓰기 허용, 마지막 메시지를 파일로 저장
 codex exec -C C:\dev\ghg\GHG_Scope3-wt\T-xx -s workspace-write -m gpt-6-luna -o C:\dev\ghg\GHG_Scope3-wt\T-xx\docs\tasks\T-xx_codex-last.md "docs/tasks/T-xx_지시문.md를 읽고 수행한 뒤 docs/tasks/T-xx_요청서.md를 써라"
 
-# 리뷰 (agy 미설치 시 대체)
+# 리뷰: 읽기 전용 계획 모드. 결과는 표준 출력으로 받아 파일로 저장
+agy -p "docs/tasks/T-xx_지시문.md의 완료 조건 기준으로 task/T-xx 브랜치의 diff를 리뷰하고, docs/tasks/README.md의 리뷰 양식으로 답하라" --model gemini-4-argon-medium --mode plan --print-timeout 600s | Out-File -Encoding utf8 docs\tasks\T-xx_리뷰.md
+
+# 리뷰 대체 (agy 불가 시)
 codex exec review
 ```
 
 - 모델은 `-m`으로 명시한다. 사용자 전역 설정(`~/.codex/config.toml`)의 `gpt-5.5`는 현재 모델 목록(`codex debug models`)에 없어 ChatGPT 계정에서 400 오류가 난다 (2026-10-26 확인). 목록에 있는 모델은 `gpt-6-luna`, `gpt-5.6-terra`, `gpt-5.6-luna`이다.
-- `agy` 명령은 설치 후 `agy --help`로 확인하고 여기에 적는다 (`확인 필요`).
+- `agy` 1.4.7 (2026-10-26 확인). 설치 경로 `C:\Users\leeej\AppData\Local\agy\bin\agy.exe`. 설치 직후 열려 있던 세션은 PATH를 못 읽으므로 새 세션이나 `$env:Path` 갱신이 필요하다.
+  - 모델은 `--model`로 명시한다. 교차 리뷰의 목적상 Claude 계열이 아닌 `gemini-4-argon-medium`을 쓴다. 목록은 `agy models`.
+  - `--mode plan`을 쓴다. 쓰기·셸 실행이 어디까지 막히는지는 확인하지 않았다 (`확인 필요`). 그래서 리뷰어가 테스트를 실행할 수 있는지도 `확인 필요`다.
+  - `--dangerously-skip-permissions`는 쓰지 않는다.
+  - 모델 목록에 `claude-*`와 `gpt-oss-*`도 있지만, 같은 계열 리뷰를 피하려고 쓰지 않는다.
 - `--dangerously-bypass-approvals-and-sandbox`는 쓰지 않는다.
 - `codex exec --worktree`(Codex 관리 워크트리)는 쓰지 않는다. 위치와 브랜치를 오케스트레이터가 정한다.
 
