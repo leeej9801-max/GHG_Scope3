@@ -1,0 +1,23 @@
+from fastapi import FastAPI, HTTPException
+import psycopg
+from app.db.connection import conninfo
+
+app = FastAPI(title="GHG Scope 3")
+
+@app.get("/health")
+def health():
+    try:
+        with psycopg.connect(conninfo()) as conn:
+            conn.execute("SELECT 1")
+    except (psycopg.Error, RuntimeError) as exc:
+        raise HTTPException(status_code=503, detail="database unavailable") from exc
+    return {"status": "ok", "database": "ok"}
+
+@app.get("/factors/summary")
+def factors_summary():
+    try:
+        with psycopg.connect(conninfo()) as conn:
+            rows = conn.execute("SELECT source, scope, count(*) FROM factor GROUP BY source, scope ORDER BY source, scope").fetchall()
+    except (psycopg.Error, RuntimeError) as exc:
+        raise HTTPException(status_code=503, detail="database unavailable") from exc
+    return [{"source": source, "scope": scope, "count": count} for source, scope, count in rows]

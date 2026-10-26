@@ -3,3 +3,9 @@ docs/research/
 
 # 옵시디언 볼트 설정 (docs/를 볼트 루트로 연다)
 .obsidian/
+.env
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
