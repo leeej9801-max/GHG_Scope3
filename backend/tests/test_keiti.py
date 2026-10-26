@@ -4,7 +4,7 @@ from pathlib import Path
 
 import psycopg
 import pytest
-from psycopg.conninfo import make_conninfo
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg import sql
 
 from app.db.connection import conninfo
@@ -12,6 +12,15 @@ from app.db.migrate import MIGRATIONS, load_migrations, migrate
 from app.factors.keiti import SCOPE_BY_MAJOR, load, parse_csv
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "keiti_sample.csv"
+
+
+def test_conninfo_has_configurable_connect_timeout(monkeypatch):
+    monkeypatch.setenv("POSTGRES_PASSWORD", "test-password")
+    monkeypatch.delenv("POSTGRES_CONNECT_TIMEOUT", raising=False)
+    assert conninfo_to_dict(conninfo())["connect_timeout"] == "5"
+
+    monkeypatch.setenv("POSTGRES_CONNECT_TIMEOUT", "3")
+    assert conninfo_to_dict(conninfo())["connect_timeout"] == "3"
 
 
 def test_cp949_parse_and_domain_assertions():
