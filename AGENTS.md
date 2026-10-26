@@ -105,6 +105,9 @@ codex exec review
   - 모델은 `--model`로 명시한다. 교차 리뷰의 목적상 Claude 계열이 아닌 `gemini-4-argon-medium`을 쓴다. 목록은 `agy models`.
   - `--mode plan`을 쓴다. 단 plan 모드는 **읽기 전용이 아니다**: 파일 생성이 권한 요청 없이 실행됐다 (2026-10-26 확인, 대화형 패널). 셸 명령은 권한을 묻는다. 헤드리스 `-p`에서 셸 명령이 어떻게 처리되는지는 `확인 필요`다. 리뷰어의 쓰기 금지는 plan 모드가 아니라 지시문 규칙과 리뷰 후 `git status` 확인으로 지킨다.
   - `--dangerously-skip-permissions`는 쓰지 않는다.
+  - 헤드리스 agy는 `search_web`(검색 요약)만 쓰고 원문을 열지 못한다. **근거 URL을 지어낼 수 있다**: T-02에서 근거 URL 4개가 모두 404였다 (2026-10-26). agy 결과는 2차 출처로 취급하고, 문서에 쓰기 전에 핵심 주장을 오케스트레이터가 원문으로 대조한다.
+  - 대화 기록은 `~\.gemini\antigravity-cli\brain\<conversation-id>\.system_generated\logs\transcript_full.jsonl`에 남는다. 출력 저장에 실패해도 여기서 되찾을 수 있다.
+- 디스패치 스크립트(PowerShell 5.1)에 한글 문자열을 직접 쓰지 않는다. BOM 없는 UTF-8 스크립트를 ANSI로 읽어 프롬프트와 파일 이름이 깨진다 (T-01·T-02에서 발생). 한글 파일 이름은 파일 시스템에서 찾아 쓰고, 출력 파일은 `[IO.File]::WriteAllLines`에 UTF-8 인코딩을 명시해 쓴다.
   - 모델 목록에 `claude-*`와 `gpt-oss-*`도 있지만, 같은 계열 리뷰를 피하려고 쓰지 않는다.
 - herdr 시험 결과 (2026-10-26): `herdr agent prompt … --wait`는 작은 작업 기준 37초 만에 `done`으로 반환했고 응답 회수가 됐다. `--wait`를 `--timeout` 없이 쓰면 무한정 기다릴 수 있으므로 항상 `--timeout`(ms)을 준다.
 - herdr의 `agent start`는 패널이 셸 프롬프트 상태일 때만 된다. 패널 분할은 `herdr pane split <pane_id> --direction right|down --cwd <경로> --no-focus`.
