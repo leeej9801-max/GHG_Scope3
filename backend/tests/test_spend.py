@@ -95,7 +95,7 @@ def test_database_load_lookup_override_and_repeatability_in_isolated_schema():
     schema = f"test_spend_{uuid.uuid4().hex}"
     with psycopg.connect(base_dsn, autocommit=True) as admin:
         admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
-    isolated_dsn = make_conninfo(base_dsn, options=f"-csearch_path={schema}")
+    isolated_dsn = make_conninfo(base_dsn, options=f"-csearch_path={schema},public")
     try:
         assert migrate(isolated_dsn) == (len(load_migrations(MIGRATIONS)), 0)
         first = load_useeio(str(USEEIO_FIXTURE), isolated_dsn)

@@ -64,7 +64,7 @@ def test_database_load_is_repeatable_in_isolated_schema():
     schema = f"test_kr_lci_{uuid.uuid4().hex}"
     with psycopg.connect(base_dsn, autocommit=True) as admin:
         admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
-    isolated_dsn = make_conninfo(base_dsn, options=f"-csearch_path={schema}")
+    isolated_dsn = make_conninfo(base_dsn, options=f"-csearch_path={schema},public")
     try:
         assert migrate(isolated_dsn) == (len(load_migrations(MIGRATIONS)), 0)
         first_count, first_skipped = load(str(FIXTURE), isolated_dsn)
