@@ -43,7 +43,15 @@ def test_q03_marks_only_second_and_later_duplicates():
 def test_q04_supplier_normalization():
     lines = [_line("1", supplier_id="(주) 에이-비_씨"), _line("2", supplier_id="주식회사에이비씨")]
     assert "Q04_supplier_name_variant" in _rule_ids(lines)
-    assert "Q04_supplier_name_variant" not in _rule_ids([_line(supplier_id="ABC"), _line("2", supplier_id="abc")])
+    # 지시문: 대소문자도 무시해 정규화한다. 표기만 다른 같은 공급사는 잡고, 다른 공급사는 잡지 않는다
+    assert "Q04_supplier_name_variant" in _rule_ids([_line(supplier_id="ABC"), _line("2", supplier_id="abc")])
+    assert "Q04_supplier_name_variant" not in _rule_ids([_line(supplier_id="ABC"), _line("2", supplier_id="XYZ")])
+
+
+def test_q04_flags_only_minority_spelling():
+    rows = [_line("1", supplier_id="s_001"), _line("2", supplier_id="s_001"), _line("3", supplier_id="(주)s_001")]
+    flagged = [f.line_id for f in run_rules(rows, {"report_year": 2024}) if f.rule_id == "Q04_supplier_name_variant"]
+    assert flagged == ["3"]
 
 
 def test_q05_detects_100_fold_low_and_high_prices_and_skips_small_groups():
@@ -113,3 +121,10 @@ def test_dqi_aggregate_proportions_sum_to_one_per_dimension():
     rows = [score_dqi({}, "average_data", False, 2024), score_dqi({}, "supplier_specific", False, 2024)]
     summary = aggregate_dqi(rows)
     assert all(set(values) == set(GRADES) and sum(values.values()) == 1 for values in summary.values())
+
+
+def test_dqi_keiti_geography_and_hybrid_technology():
+    from app.quality.dqi import score_dqi
+    keiti = score_dqi({"source": "keiti_2021"}, "hybrid", False, 2024)
+    assert keiti["지리"]["grade"] == "매우 좋음"
+    assert keiti["기술"]["grade"] == "좋음"

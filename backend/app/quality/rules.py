@@ -92,11 +92,13 @@ def _supplier_variant(lines, context):
             groups[_supplier_key(raw)].append(line)
     findings = []
     for rows in groups.values():
-        variants = list(dict.fromkeys(str(x.get("supplier_id")) for x in rows))
-        if len(variants) > 1:
+        counts = Counter(str(x.get("supplier_id")) for x in rows)
+        if len(counts) > 1:
+            canonical = counts.most_common(1)[0][0]  # 가장 많이 쓰인 표기를 기준으로, 다른 표기만 표시
             for line in rows:
-                findings.append(_find("Q04_supplier_name_variant", "warning", line,
-                                      "정규화하면 같은 공급사의 표기가 다릅니다", variants=variants))
+                if str(line.get("supplier_id")) != canonical:
+                    findings.append(_find("Q04_supplier_name_variant", "warning", line,
+                                          "정규화하면 같은 공급사의 표기가 다릅니다", variants=list(counts), canonical=canonical))
     return findings
 
 

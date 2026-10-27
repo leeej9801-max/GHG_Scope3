@@ -46,7 +46,9 @@ def score_dqi(
 
     geography = factor.get("geography")
     geo_key = str(geography).strip().upper() if geography not in (None, "") else ""
-    if not geo_key:
+    if not geo_key and factor.get("source") == "keiti_2021":
+        geography_result = _score("매우 좋음", "평가계수(국내 환경성적표지)는 KR로 봅니다.")
+    elif not geo_key:
         geography_result = _score("나쁨", "계수의 적용 지역 정보가 없습니다.")
     elif geo_key == "KR":
         geography_result = _score("매우 좋음", "계수의 적용 지역이 KR입니다.")
@@ -61,6 +63,8 @@ def score_dqi(
             technology = _score("보통", "평균 데이터 계수에 유사 매칭을 사용했습니다.")
         else:
             technology = _score("좋음", "평균 데이터 계수가 정확 매칭되었습니다.")
+    elif method_key in {"hybrid", "하이브리드"}:
+        technology = _score("좋음", "가정: 하이브리드는 공급사 1차 데이터를 일부 씁니다.")
     elif method_key in {"spend_based", "spend-based", "지출 기반"}:
         technology = _score("보통", "지출 기반 방법을 사용했습니다.")
     else:
