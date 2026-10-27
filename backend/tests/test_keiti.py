@@ -61,7 +61,7 @@ def test_migration_filename_convention(tmp_path):
 def test_repository_migrations_follow_filename_convention():
     migrations = load_migrations(MIGRATIONS)
     assert migrations
-    assert [name for name, _ in migrations] == ["0001_init.sql", "0002_factor_metadata.sql"]
+    assert [name for name, _ in migrations] == sorted(p.name for p in MIGRATIONS.glob("*.sql"))
 
 
 def test_database_load_is_repeatable_in_isolated_schema():

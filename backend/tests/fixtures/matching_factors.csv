@@ -1,0 +1,4 @@
+# Test-only records; values are synthetic placeholders and are not emission factors.
+name,source,unit,kgco2e,category_minor
+아르곤,keiti_2021,kg,1.0,기체
+가상 소재,kr_lci,kg,2.0,테스트
