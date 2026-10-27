@@ -29,8 +29,8 @@ class Decision:
 def decide(available: Available) -> Decision:
     """데이터 조합에 정해진 우선순위를 적용해 방법을 판정한다."""
     path = ["공급사 특정 데이터 확인"]
-    if available.supplier_pcf:
-        return Decision("supplier_specific", "공급사 제품 배출계수가 있어 공급사 특정 방법을 선택합니다.", path)
+    if available.supplier_pcf and available.quantity:
+        return Decision("supplier_specific", "공급사 제품 배출계수와 구매량이 있어 공급사 특정 방법을 선택합니다.", path)
 
     path.append("하이브리드 데이터 확인")
     if available.supplier_hybrid:

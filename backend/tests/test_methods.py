@@ -15,7 +15,8 @@ from app.methods.decide import Available, decide
     ("available", "expected"),
     [
         (Available(True, True, True, True, True), "supplier_specific"),
-        (Available(True, False, False, False, False), "supplier_specific"),
+        (Available(True, False, True, False, False), "supplier_specific"),
+        (Available(True, False, False, False, True), "spend_based"),  # 공급사 계수만 있고 구매량이 없으면 계산할 수 없다
         (Available(False, True, False, False, False), "hybrid"),
         (Available(False, False, True, True, False), "average_data"),
         (Available(False, False, True, False, True), "spend_based"),
@@ -37,6 +38,10 @@ def test_average_data_calculation():
     result = calc_average_data(3, "kg", 2, "kg")
     assert result.kgco2e == 6
     assert "3 kg × 2" in result.formula
+
+
+def test_kg_to_t_conversion():
+    assert calc_average_data(500, "kg", 2, "t").kgco2e == 1.0
 
 
 def test_unrelated_units_mismatch():
