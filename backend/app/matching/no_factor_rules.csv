@@ -1,0 +1,43 @@
+item_key,name_ko,group,aliases,alias_basis
+F,플루오린,gas,F|플루오린|fluorine,S019 참고4 ③ 품목명; 원소 기호·표준명
+Br,브롬,gas,Br|브롬|bromine,S019 참고4 ③ 품목명; 원소 기호·표준명
+Ne,네온,gas,Ne|네온|neon,S019 참고4 ③ 품목명; 원소 기호·표준명
+Xe,제논,gas,Xe|제논|xenon,S019 참고4 ③ 품목명; 원소 기호·표준명
+SiF6,SiF6,gas,SiF6|육불화규소|silicon hexafluoride,S019 참고4 ③ 원문 표기 SiF6; 화학식·표준명
+O3,오존,gas,O3|오존|ozone,S019 참고4 ③ 품목명; 분자식·표준명
+CF4,테트라플루오로메탄,gas,CF4|테트라플루오로메탄|tetrafluoromethane,S019 참고4 ③ 품목명 CF4; 분자식·표준명
+He,헬륨,gas,He|헬륨|helium,S019 참고4 ③ 품목명; 원소 기호·표준명
+SiH4,실란,gas,SiH4|실란|silane,S019 참고4 ③ 품목명; 분자식·표준명
+SiH2Cl2,디클로로실란,gas,SiH2Cl2|디클로로실란|dichlorosilane,S019 참고4 ③ 품목명; 분자식·표준명
+WF6,육불화텅스텐,gas,WF6|육불화텅스텐|tungsten hexafluoride,S019 참고4 ③ 품목명; 분자식·표준명
+SF6,육불화황,gas,SF6|육불화황|sulfur hexafluoride,S019 참고4 ③ 품목명; 분자식·표준명
+SiC,실리콘 카바이드,special,SiC|실리콘 카바이드|silicon carbide,S019 참고4 ③ 품목명; 화학식·표준명. 국내 제품 계수 대신 공정 계수만 확인됨
+TMA,트리메틸알루미늄,special,TMA|트리메틸알루미늄|trimethylaluminum,S019 참고4 ③ 품목명; 약어·표준명
+Si wafer,실리콘 웨이퍼,wafer,Si|실리콘 웨이퍼|silicon wafer,S019 참고4 ③ 품목명; 실리콘 원소 기호·표준명
+GaN,질화갈륨,special,GaN|질화갈륨|gallium nitride,S019 참고4 ③ 품목명; 화학식·표준명
+Cr,크롬,metal,Cr|크롬|chromium,S019 참고4 ③ 품목명; 원소 기호·표준명. 국내 제품 계수 대신 공정 계수만 확인됨
+InP,인화인듐,special,InP|인화인듐|indium phosphide,S019 참고4 ③ 품목명; 화학식·표준명
+SiGe,실리콘 게르마늄,special,SiGe|실리콘 게르마늄|silicon germanium,S019 참고4 ③ 품목명; 화학식·표준명
+GaAs,비화갈륨,special,GaAs|비화갈륨|gallium arsenide,S019 참고4 ③ 품목명; 화학식·표준명
+AlSi,알루미늄-실리콘,metal,AlSi|알루미늄-실리콘|aluminum silicon,S019 참고4 ③ 품목명; 합금 표준명
+AlCu,알루미늄-구리,metal,AlCu|알루미늄-구리|aluminum copper,S019 참고4 ③ 품목명; 합금 표준명
+Ag,은,metal,Ag|은|silver,S019 참고4 ③ 품목명; 원소 기호·표준명
+Pt,백금,metal,Pt|백금|platinum,S019 참고4 ③ 품목명; 원소 기호·표준명
+Li,리튬,metal,Li|리튬|lithium,S019 참고4 ③ 품목명; 원소 기호·표준명
+Co,코발트,metal,Co|코발트|cobalt,S019 참고4 ③ 품목명; 원소 기호·표준명
+sputter target,스퍼터 타겟,special,스퍼터 타겟|sputtering target,S019 참고4 ③ 품목명; 표준 공정재료명
+dopant target,도판트 타겟,special,도판트 타겟|dopant target,S019 참고4 ③ 품목명; 표준 공정재료명
+B,붕소,special,B|붕소|boron,S019 참고4 ③ 품목명; 원소 기호·표준명
+P,인,special,P|인|phosphorus,S019 참고4 ③ 품목명; 원소 기호·표준명
+As,비소,special,As|비소|arsenic,S019 참고4 ③ 품목명; 원소 기호·표준명
+Ge,게르마늄,special,Ge|게르마늄|germanium,S019 참고4 ③ 품목명; 원소 기호·표준명
+CMP slurry,CMP 슬러리,special,CMP 슬러리|chemical mechanical polishing slurry,S019 참고4 ③ 품목명; 표준 공정재료명
+CMP pad,CMP 패드,special,CMP 패드|chemical mechanical polishing pad,S019 참고4 ③ 품목명; 표준 공정재료명
+PVDF,폴리비닐리덴 플루오라이드,plastic,PVDF|폴리비닐리덴 플루오라이드|polyvinylidene fluoride,S019 참고4 ③ 품목명; 수지 약어·표준명
+PFA,퍼플루오로알콕시 알케인,plastic,PFA|퍼플루오로알콕시 알케인|perfluoroalkoxy alkane,S019 참고4 ③ 품목명; 수지 약어·표준명
+PTFE,폴리테트라플루오로에틸렌,plastic,PTFE|폴리테트라플루오로에틸렌|polytetrafluoroethylene,S019 참고4 ③ 품목명; 수지 약어·표준명
+PEEK,폴리에테르에테르케톤,plastic,PEEK|폴리에테르에테르케톤|polyether ether ketone,S019 참고4 ③ 품목명; 수지 약어·표준명
+PVC,폴리염화비닐,plastic,PVC|폴리염화비닐|polyvinyl chloride,S019 참고4 ③ 품목명; 평가계수 PVC 제품 계수 없음(03-6 6.7 값 재검증)
+SOI,실리콘 온 인슐레이터,special,SOI|실리콘 온 인슐레이터|silicon on insulator,S019 참고4 ③ 품목명; 표준 소재명
+Ti,티타늄,metal,Ti|티타늄|titanium,S019 참고4 ③ 품목명; 원소 기호·표준명
+Hf,하프늄,metal,Hf|하프늄|hafnium,S019 참고4 ③ 품목명; 원소 기호·표준명
