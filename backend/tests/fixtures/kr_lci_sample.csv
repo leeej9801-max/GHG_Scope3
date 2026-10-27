@@ -1,0 +1,8 @@
+dataset_id,list_sn,ilcd_uuid,name_ko,name_en,category,role,ref_flow_name,ref_flow_unit,ref_flow_amount,reference_year,geography,tech_description,dataset_type,developer,dev_year,version,license_type,has_xml,gwp_total,gwp_fossil,gwp_biogenic,gwp_luluc,gwp_method
+fake-1,1,,가짜 소재,Fake material,금속,material,소재,kg,1,2020,KR,가짜 기술,,,,,,,,1.25,,,
+fake-2,2,,가짜 유틸리티,Fake utility,에너지,utility,전력,kWh,1,,,,,,,,,,,,,
+fake-3,3,,가짜 합본,Fake combined,금속,combined,제품,kg,1,,,,,,,,,,,,,
+fake-4,4,,가짜 공정,Fake process,공정,process,공정,kg,1,,,,,,,,,,,,,
+fake-5,5,,가짜 수송,Fake transport,수송,transport,수송,t.km,1,,,,,,,,,,,,,
+fake-6,6,,가짜 폐기물,Fake waste,폐기물,waste,폐기물,kg,1,,,,,,,,,,,,,
+fake-7,7,,가짜 무단위,Missing unit,금속,material,소재,,1,,,,,,,,,,,,,
