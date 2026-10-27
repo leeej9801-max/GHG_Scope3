@@ -17,7 +17,10 @@ const REAL = (import.meta.env.VITE_API_REAL ?? '').split(',').map((p) => p.trim(
 // 이 경로의 요청이 mock 으로 가는지. 환경 변수는 빌드 때 정해지므로 실행 중 바뀌지 않는다 (화면의 "예시 데이터" 줄)
 export const isMock = (path) => import.meta.env.VITE_API_MOCK === '1' && !REAL.some((p) => path.startsWith(p))
 const realAdapter = axios.getAdapter(axios.defaults.adapter)
-const mixedAdapter = (config) => (REAL.some((p) => config.url?.startsWith(p)) ? realAdapter(config) : mockAdapter(config))
+const mixedAdapter = (config) => {
+  const useRealAdapter = REAL.some((path) => config.url?.startsWith(path))
+  return useRealAdapter ? realAdapter(config) : mockAdapter(config)
+}
 
 const client = axios.create({
   baseURL: '/api',
