@@ -3,7 +3,13 @@ name = "ghg-scope3-backend"
 version = "0.1.0"
 description = "GHG Scope 3 accounting backend"
 requires-python = ">=3.12"
-dependencies = ["fastapi[standard]", "httpx", "psycopg[binary]", "scikit-learn"]
+dependencies = [
+    "fastapi[standard]",
+    "httpx",
+    "openpyxl>=3.1.5",
+    "psycopg[binary]",
+    "scikit-learn",
+]
 
 [dependency-groups]
 dev = ["pytest"]
