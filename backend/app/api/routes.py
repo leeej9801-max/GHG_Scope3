@@ -1,7 +1,10 @@
+import csv
+import tempfile
+from pathlib import Path
 from typing import Any
 
 import psycopg
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from app.db.connection import conninfo
@@ -10,6 +13,7 @@ from app.pipeline.forms import form_check
 from app.matching.embedder import OllamaEmbedder
 
 router = APIRouter()
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
 
 class FormBody(BaseModel):
@@ -43,6 +47,63 @@ def _call(fn,*args,**kwargs):
 @router.post("/batches/import")
 def import_batch(file_path: str, category: str, report_year: int):
     return _call(run.import_lines,file_path,category,report_year)
+
+
+@router.post("/batches/upload")
+async def upload_batch(file: UploadFile = File(...), category: str = Form(...), report_year: int = Form(...)):
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="CSV 파일이 필요합니다")
+    try:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / Path(file.filename).name
+            size = 0
+            with path.open("wb") as handle:
+                while chunk := await file.read(64 * 1024):
+                    size += len(chunk)
+                    if size > MAX_UPLOAD_BYTES:
+                        raise HTTPException(status_code=413, detail="업로드 파일은 5MB 이하여야 합니다")
+                    handle.write(chunk)
+            try:
+                with path.open(encoding="utf-8-sig", newline="") as handle:
+                    reader = csv.DictReader(handle)
+                    line_count = sum(1 for _ in reader)
+            except (UnicodeDecodeError, csv.Error) as exc:
+                raise HTTPException(status_code=400, detail="CSV 파일을 읽을 수 없습니다") from exc
+            if not line_count:
+                raise HTTPException(status_code=400, detail="CSV 파일이 비어 있습니다")
+
+            def do_import(conn):
+                batch_id = run.import_lines(conn, path, category, report_year)
+                return {"batch_id": batch_id, "line_count": line_count}
+
+            return _call(do_import)
+    finally:
+        await file.close()
+
+
+@router.get("/batches")
+def list_batches():
+    def query(conn):
+        rows = conn.execute(
+            "SELECT b.id,b.category,b.report_year,b.source_name,b.created_at,count(p.id),"
+            "count(p.id) FILTER (WHERE r.status='needs_form'),"
+            "count(p.id) FILTER (WHERE r.status='needs_naics'),"
+            "count(p.id) FILTER (WHERE r.status='needs_review'),"
+            "count(p.id) FILTER (WHERE r.status='reviewed'),"
+            "count(p.id) FILTER (WHERE r.status='excluded_error'),"
+            "EXISTS (SELECT 1 FROM category_confirmation c WHERE c.batch_id=b.id AND c.active) "
+            "FROM import_batch b LEFT JOIN purchase_line p ON p.batch_id=b.id "
+            "LEFT JOIN line_review r ON r.purchase_line_id=p.id "
+            "GROUP BY b.id ORDER BY b.created_at DESC,b.id DESC"
+        ).fetchall()
+        return [
+            {"id": row[0], "category": row[1], "report_year": row[2], "source_name": row[3],
+             "created_at": row[4], "line_count": row[5],
+             "status_counts": dict(zip(("needs_form", "needs_naics", "needs_review", "reviewed", "excluded_error"), row[6:11])),
+             "confirmed": row[11]}
+            for row in rows
+        ]
+    return _call(query)
 
 
 @router.post("/batches/{batch_id}/run")
