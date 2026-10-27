@@ -1,0 +1,51 @@
+family,factor_source,factor_name,factor_unit,kgco2e
+chlorine,keiti_2021,염소,kg,0.392364067
+chlorine,kr_lci,염소,kg,0.977237556539318
+oxygen,keiti_2021,산소,kg,0.125997435
+nitrogen,keiti_2021,질소,kg,0.1517021
+hydrogen,keiti_2021,수소,kg,0.709
+hydrogen,kr_lci,수소(나프타분해),kg,1.61511383607424
+hydrogen,kr_lci,수소(정유공정),kg,15.7296326931781
+ammonia,keiti_2021,암모니아,kg,0.415296233
+argon,keiti_2021,아르곤,kg,0.072359376
+aluminum,keiti_2021,알루미늄화성박,kg,2.438023245
+aluminum,keiti_2021,알루미늄주괴(재활용원료),kg,0.484981239
+aluminum,keiti_2021,알루미늄칩(재활용원료),kg,0.072855305
+aluminum,keiti_2021,알루미늄 박,kg,2.393932339
+aluminum,keiti_2021,알루미늄 판,kg,1.956641706
+aluminum,keiti_2021,"알루미늄 빌렛(A6061, A6063)",kg,0.833981727
+aluminum,kr_lci,폴리염화알루미늄,kg,1.17369327536615
+aluminum,kr_lci,산화알루미늄(보헤마이트),kg,6.97662509799876
+aluminum,kr_lci,산화알루미늄(알루미나),kg,2.35139884920792
+aluminum,kr_lci,리드와이어(알루미늄선),kg,21.2609848729459
+aluminum,kr_lci,알루미늄 박,kg,1.55902338545954
+aluminum,kr_lci,알루미늄 로드,kg,17.9743140881158
+aluminum,kr_lci,알루미늄 로드,kg,21.266235549455
+aluminum,kr_lci,알루미늄 코일,kg,19.2834233501069
+aluminum,kr_lci,알루미늄 합금,kg,14.2097725917608
+aluminum,kr_lci,알루미늄 형재,kg,18.2737453414569
+aluminum,kr_lci,알루미늄 슬래브,kg,14.1934694425084
+aluminum,kr_lci,알루미늄 압출품,kg,18.277108774939
+aluminum,kr_lci,알루미늄 파이프,kg,17.9981707071693
+aluminum,kr_lci,알루미늄 다이캐스팅 제품,kg,40.640703993399
+aluminum,kr_lci,재활용 알루미늄 칩,kg,0.255178169847499
+aluminum,kr_lci,재활용 알루미늄 잉곳,kg,0.949489541553299
+aluminum,kr_lci,재활용 알루미늄 캔 압축품,kg,0.0364971655884452
+aluminum,kr_lci,재활용 액화 알루미늄,kg,0.948981165570394
+aluminum,kr_lci,알루미늄 빌렛(A1050),kg,17.1386880599512
+aluminum,kr_lci,알루미늄 빌렛(A6061),kg,17.4119923635987
+aluminum,kr_lci,알루미늄 빌렛(A6063),kg,17.2742537623343
+aluminum,kr_lci,알루미늄 빌렛(A7075),kg,13.588942341354
+aluminum,kr_lci,"수산화알루미늄(ATH, 초미립형)",kg,3.66201417989939
+aluminum,kr_lci,"수산화알루미늄(ATH, 습식)",kg,1.18046064445806
+aluminum,kr_lci,폴리수산화염화 황산알루미늄(PAHCS),kg,1.36635239418791
+nickel,keiti_2021,니켈,kg,27.8361011
+stainless,keiti_2021,스테인레스강,kg,3.187933718
+stainless,kr_lci,냉간압연강판(스테인리스),kg,2.69733482718773
+stainless,kr_lci,심리스 파이프(스테인리스),kg,7.06744172889942
+stainless,kr_lci,선재(스테인리스),kg,4.69024225818761
+stainless,kr_lci,평강(스테인리스),kg,4.31799316541408
+stainless,kr_lci,환봉(스테인리스),kg,4.22398891309048
+hdpe,keiti_2021,고밀도 폴리에틸렌,kg,2.02649893
+hdpe,keiti_2021,고밀도 폴리에틸렌 필름 원지,kg,2.801602
+hdpe,kr_lci,재활용 고밀도 폴리에틸렌(HDPE) 펠릿,kg,0.446147195462959
