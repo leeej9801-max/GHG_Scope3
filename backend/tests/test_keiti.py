@@ -77,7 +77,7 @@ def test_database_load_is_repeatable_in_isolated_schema():
         admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
     isolated_dsn = make_conninfo(base_dsn, options=f"-csearch_path={schema}")
     try:
-        assert migrate(isolated_dsn) == (1, 0)
+        assert migrate(isolated_dsn) == (len(load_migrations(MIGRATIONS)), 0)
         first = load(str(FIXTURE), isolated_dsn)
         second = load(str(FIXTURE), isolated_dsn)
         with psycopg.connect(isolated_dsn) as conn:

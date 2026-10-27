@@ -8,7 +8,7 @@ from psycopg.conninfo import make_conninfo
 from psycopg import sql
 
 from app.db.connection import conninfo
-from app.db.migrate import migrate
+from app.db.migrate import MIGRATIONS, load_migrations, migrate
 from app.factors.kr_lci import SCOPE_BY_ROLE, load, parse_csv
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "kr_lci_sample.csv"
@@ -66,7 +66,7 @@ def test_database_load_is_repeatable_in_isolated_schema():
         admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
     isolated_dsn = make_conninfo(base_dsn, options=f"-csearch_path={schema}")
     try:
-        assert migrate(isolated_dsn) == (2, 0)
+        assert migrate(isolated_dsn) == (len(load_migrations(MIGRATIONS)), 0)
         first_count, first_skipped = load(str(FIXTURE), isolated_dsn)
         second_count, second_skipped = load(str(FIXTURE), isolated_dsn)
         with psycopg.connect(isolated_dsn) as conn:
