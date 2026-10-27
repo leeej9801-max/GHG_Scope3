@@ -1,0 +1,7 @@
+[
+  {"id": 1, "method": "average_data", "kgco2e": 10, "dqi": {"시간": {"grade": "매우 좋음", "reason": "기준연도 일치"}, "지리": {"grade": "좋음", "reason": "지역"}, "기술": {"grade": "보통", "reason": "유사 매칭"}, "완전성": {"grade": "좋음", "reason": "입력"}, "신뢰성": {"grade": "정보 필요", "reason": "미입력"}}},
+  {"id": 2, "method": "supplier_specific", "kgco2e": 20, "dqi": {"시간": {"grade": "좋음", "reason": "기준연도"}, "지리": {"grade": "보통", "reason": "지역"}, "기술": {"grade": "매우 좋음", "reason": "공급사"}, "완전성": {"grade": "나쁨", "reason": "누락"}, "신뢰성": {"grade": "정보 필요", "reason": "미입력"}}},
+  {"id": 3, "method": "hybrid", "kgco2e": 30, "dqi": {"시간": {"grade": "보통", "reason": "기준연도"}, "지리": {"grade": "나쁨", "reason": "지역"}, "기술": {"grade": "좋음", "reason": "방법"}, "완전성": {"grade": "정보 필요", "reason": "미입력"}, "신뢰성": {"grade": "정보 필요", "reason": "미입력"}}},
+  {"id": 4, "method": "spend_based", "kgco2e": 40, "dqi": {"시간": {"grade": "나쁨", "reason": "기준연도"}, "지리": {"grade": "매우 좋음", "reason": "지역"}, "기술": {"grade": "나쁨", "reason": "방법"}, "완전성": {"grade": "좋음", "reason": "입력"}, "신뢰성": {"grade": "정보 필요", "reason": "미입력"}}},
+  {"id": 5, "method": "average_data", "kgco2e": 50, "dqi": {"시간": {"grade": "정보 필요", "reason": "없음"}, "지리": {"grade": "정보 필요", "reason": "없음"}, "기술": {"grade": "정보 필요", "reason": "없음"}, "완전성": {"grade": "정보 필요", "reason": "없음"}, "신뢰성": {"grade": "정보 필요", "reason": "없음"}}}
+]
