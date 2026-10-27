@@ -64,8 +64,9 @@ def test_domains_and_scenario_ranges(tmp_path):
             assert 0.5 <= float(expected["scenario_a_multiplier"]) <= 2
             limits = (2, 5) if catalog[expected["item_key"]]["group"] in {"gas", "special"} else (0.5, 2)
             assert limits[0] <= float(expected["scenario_b_multiplier"]) <= limits[1]
-            assert abs(float(expected["true_kg_b"]) / float(expected["spend_estimate_kg"])
-                       - float(expected["scenario_b_multiplier"])) < 1e-8
+            if expected["error_type"] != "duplicate_line":  # 중복 행은 진짜 배출량 0
+                assert abs(float(expected["true_kg_b"]) / float(expected["spend_estimate_kg"])
+                           - float(expected["scenario_b_multiplier"])) < 1e-8
             if not expected["error_type"]:
                 code = catalog[expected["item_key"]]["naics_code"]
                 spend = float(line["amount"]) / 1363.4381 * useeio[code]
@@ -73,10 +74,26 @@ def test_domains_and_scenario_ranges(tmp_path):
     assert json.loads((out / "params.json").read_text(encoding="utf-8"))["seed"] == 42
 
 
-def test_production_catalog_has_60_items_and_41_rule_items():
+def test_production_catalog_has_60_items_and_42_rule_items():
     catalog = read_csv(Path(__file__).resolve().parents[1] / "app" / "synthetic" / "catalog.csv")
     assert len(catalog) == 60
     assert len({row["item_key"] for row in catalog}) == 60
-    assert sum(row["rule_list"] == "1" for row in catalog) == 41
+    assert sum(row["rule_list"] == "1" for row in catalog) == 42  # 2026-10-27 PVC 추가
+    pvc = next(row for row in catalog if row["item_key"] == "pvc")
+    assert pvc["rule_list"] == "1" and not pvc["factor_name"]
     assert sum(row["out_of_list_test"] == "1" for row in catalog) == 6
     assert all(3 <= len(row["name_variants"].split("|")) <= 6 for row in catalog)
+
+
+def test_rule_items_always_present_and_duplicates_match_source(tmp_path):
+    catalog = read_csv(SOURCES["catalog_path"])
+    rule_keys = {row["item_key"] for row in catalog if row["rule_list"] == "1"}
+    for seed in range(1, 6):
+        out = tmp_path / str(seed)
+        run(out, seed=seed)
+        lines, truth = read_csv(out / "purchase_lines.csv"), read_csv(out / "truth.csv")
+        assert rule_keys <= {line["item_key"] for line in lines}
+        for line, expected in zip(lines, truth):
+            if expected["error_type"] == "duplicate_line":
+                assert expected["item_key"] == line["item_key"]
+                assert float(expected["true_kg_a"]) == float(expected["true_kg_b"]) == 0
