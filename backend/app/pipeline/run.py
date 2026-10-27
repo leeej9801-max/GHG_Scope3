@@ -1,0 +1,146 @@
+"""Import and calculate purchase rows using the shared deterministic modules."""
+import csv
+from pathlib import Path
+
+from psycopg.types.json import Jsonb
+
+from app.factors.fx import fx_for
+from app.matching.match import match_item, normalize
+from app.methods.calc import Activity, UnitMismatch, calc_average_data, calc_hybrid, calc_supplier_specific
+from app.methods.decide import Available, decide
+from app.methods.spend import calc_spend_based
+from app.quality.dqi import score_dqi
+from app.quality.rules import run_rules
+from app.pipeline.forms import form_check
+from app.pipeline.states import StatusInput, decide_status
+
+IMPORT_COLUMNS = {"line_id", "item_name", "quantity", "unit", "amount", "currency", "supplier_id", "period"}
+
+
+def _evidence(conn, line_id, kind, payload):
+    conn.execute("INSERT INTO evidence (purchase_line_id, kind, payload) VALUES (%s,%s,%s)", (line_id, kind, Jsonb(payload)))
+
+
+def import_lines(conn, csv_path, category, report_year):
+    path = Path(csv_path)
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        fields = set(reader.fieldnames or ())
+        missing = IMPORT_COLUMNS - fields
+        if missing:
+            raise ValueError(f"CSV 필수 열이 없습니다: {', '.join(sorted(missing))}")
+        if "item_key" in fields:
+            raise ValueError("item_key는 입력 CSV에 허용되지 않습니다")
+        records = list(reader)
+    batch = conn.execute("INSERT INTO import_batch (category, report_year, source_name) VALUES (%s,%s,%s) RETURNING id", (category, int(report_year), path.name)).fetchone()[0]
+    for record in records:
+        def number(key):
+            return float(record[key]) if record.get(key, "").strip() else None
+        cur = conn.execute(
+            "INSERT INTO purchase_line (item_name,quantity,unit,amount,currency,supplier,period,raw,batch_id,line_ref) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+            (record["item_name"], number("quantity"), record.get("unit") or None, number("amount"), record.get("currency") or None,
+             record.get("supplier_id") or None, record.get("period") or None, Jsonb(record), batch, record.get("line_id") or None),
+        )
+        line_id = cur.fetchone()[0]
+        conn.execute("INSERT INTO line_review (purchase_line_id,status) VALUES (%s,'needs_review')", (line_id,))
+    return batch
+
+
+def _factor(conn, factor_id):
+    if factor_id is None:
+        return None
+    row = conn.execute("SELECT id,name,source,version,unit,kgco2e,reference_year,geography,scope FROM factor WHERE id=%s", (factor_id,)).fetchone()
+    return None if row is None else dict(zip(("id","name","source","version","unit","kgco2e","reference_year","geography","scope"), row))
+
+
+def _calculate(conn, line, review, decision, factor, report_year, price_index=None):
+    method = decision.method
+    if method == "supplier_specific":
+        data = conn.execute("SELECT payload FROM line_input WHERE purchase_line_id=%s AND kind='pcf'", (line["id"],)).fetchone()[0]
+        result = calc_supplier_specific(float(line["quantity"]), line["unit"], float(data["kgco2e"]), data["unit"])
+    elif method == "average_data":
+        result = calc_average_data(float(line["quantity"]), line["unit"], float(factor["kgco2e"]), factor["unit"])
+    elif method == "hybrid":
+        payload = conn.execute("SELECT payload FROM line_input WHERE purchase_line_id=%s AND kind='hybrid'", (line["id"],)).fetchone()[0]
+        materials = [Activity(**x) for x in payload.get("materials", [])]
+        upstream = [Activity(**x) for x in payload.get("other_upstream", [])]
+        result = calc_hybrid(payload.get("scope12_allocated_kgco2e"), materials, upstream)
+    elif method == "spend_based":
+        if not review["naics_code"]:
+            return None
+        spend = conn.execute("SELECT id,kgco2e_per_usd,usd_year,source,version FROM spend_factor WHERE naics_code=%s ORDER BY id DESC LIMIT 1", (review["naics_code"],)).fetchone()
+        if not spend:
+            raise ValueError(f"지출 계수가 없습니다: {review['naics_code']}")
+        rate, source = fx_for(conn, report_year, "USD")
+        result = calc_spend_based(line["amount"], line["currency"], report_year, spend[1], spend[2], rate, source, price_index)
+        factor = {"id": None, "name": review["naics_code"], "source": spend[3], "version": spend[4], "unit": "USD", "kgco2e": spend[1]}
+    else:
+        return None
+    dqi = score_dqi(factor, method, False if method == "average_data" else None, report_year,
+                    completeness="좋음" if result.complete else "정보 필요")
+    conn.execute("INSERT INTO calc_line (purchase_line_id,method,activity_value,activity_unit,factor_id,kgco2e,dqi,assumptions) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                 (line["id"], method, line.get("quantity") if method == "average_data" else line.get("amount"), line.get("unit"), factor.get("id") if factor else None, result.kgco2e, Jsonb(dqi), Jsonb({"inputs":result.inputs,"assumptions":result.assumptions,"complete":result.complete,"missing":result.missing,"formula":result.formula})))
+    _evidence(conn, line["id"], "calc", {"method":method,"formula":result.formula,"inputs":result.inputs,"assumptions":result.assumptions,"complete":result.complete,"missing":result.missing})
+    return result
+
+
+def run_pipeline(conn, batch_id, embedder, price_index=None):
+    batch = conn.execute("SELECT report_year FROM import_batch WHERE id=%s", (batch_id,)).fetchone()
+    if not batch:
+        raise ValueError(f"배치를 찾을 수 없습니다: {batch_id}")
+    year = batch[0]
+    lines = [dict(zip(("id","item_name","quantity","unit","amount","currency","supplier_id","period"), row)) for row in conn.execute(
+        "SELECT id,item_name,quantity,unit,amount,currency,supplier,period FROM purchase_line WHERE batch_id=%s ORDER BY id", (batch_id,))]
+    conn.execute("DELETE FROM match_candidate WHERE purchase_line_id IN (SELECT id FROM purchase_line WHERE batch_id=%s)", (batch_id,))
+    conn.execute("DELETE FROM calc_line WHERE purchase_line_id IN (SELECT id FROM purchase_line WHERE batch_id=%s)", (batch_id,))
+    conn.execute("DELETE FROM evidence WHERE purchase_line_id IN (SELECT id FROM purchase_line WHERE batch_id=%s) AND kind IN ('match','method','calc','finding')", (batch_id,))
+    group_keys = {}
+    factor_meta = {}
+    for line in lines:
+        review = conn.execute("SELECT status,selected_factor_id,form_text,naics_code,reviewed_by,reviewed_at FROM line_review WHERE purchase_line_id=%s", (line["id"],)).fetchone()
+        review = dict(zip(("status","selected_factor_id","form_text","naics_code","reviewed_by","reviewed_at"), review))
+        try:
+            matched = match_item(line["item_name"], conn=conn, embedder=embedder)
+            for candidate in matched.candidates:
+                conn.execute("INSERT INTO match_candidate (purchase_line_id,factor_id,rank,score_tfidf,score_dense,confidence,note) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                    (line["id"],candidate["factor_id"],candidate["rank"],None,None,candidate.get("confidence"),matched.note))
+            _evidence(conn,line["id"],"match",{"judgment":matched.judgment,"path":matched.path,"confidence":matched.confidence,"note":matched.note,"candidates":matched.candidates})
+            top = matched.candidates[0] if matched.candidates else None
+            group_keys[str(line["id"])] = top["name"] if matched.judgment == "matched" and top else normalize(line["item_name"])
+            form = form_check(line["item_name"], top["name"]) if top and matched.judgment == "matched" and not review["selected_factor_id"] and not review["form_text"] else None
+            is_matched = matched.judgment == "matched" and not review["form_text"]
+            chosen_id = (review["selected_factor_id"] or (top["factor_id"] if top and not (form and form.needs_form) else None)) if is_matched else None
+            factor = _factor(conn, chosen_id)
+            factor_meta[str(line["id"])] = ({"name":factor["name"],"source":factor["source"],"version":factor["version"],"unit":factor["unit"],"scope":factor["scope"]} if factor else {})
+            pcf = conn.execute("SELECT 1 FROM line_input WHERE purchase_line_id=%s AND kind='pcf'",(line["id"],)).fetchone() is not None
+            hybrid = conn.execute("SELECT 1 FROM line_input WHERE purchase_line_id=%s AND kind='hybrid'",(line["id"],)).fetchone() is not None
+            decision = decide(Available(pcf,hybrid,line["quantity"] is not None, is_matched and factor is not None,line["amount"] is not None))
+            _evidence(conn,line["id"],"method",{"method":decision.method,"reason":decision.reason,"path":decision.path})
+            if form and form.needs_form and not review["selected_factor_id"]:
+                decision_method = "none"
+            else:
+                decision_method = decision.method
+                if form and form.needs_form:
+                    # Preserve prompt status while allowing independent supplier input methods.
+                    pass
+                else:
+                    _calculate(conn,line,review,decision,factor,year,price_index)
+            effective_judgment = "none" if review["form_text"] else matched.judgment
+            status = decide_status(StatusInput(effective_judgment, bool(form and form.needs_form and not review["selected_factor_id"]), review["naics_code"], line["quantity"], line["amount"], decision_method))
+        except (UnitMismatch, ValueError, TypeError, KeyError, IndexError) as exc:
+            error = str(exc)
+            status = "excluded_error"
+            _evidence(conn,line["id"],"calc",{"error":error})
+        if review["status"] == "reviewed" and status == "needs_review":
+            status = "reviewed"
+        conn.execute("UPDATE line_review SET status=%s,updated_at=now(), reviewed_by=CASE WHEN %s='reviewed' THEN reviewed_by ELSE NULL END, reviewed_at=CASE WHEN %s='reviewed' THEN reviewed_at ELSE NULL END WHERE purchase_line_id=%s", (status,status,status,line["id"]))
+    quality_lines = [{**line,"line_id":str(line["id"])} for line in lines]
+    context = {"report_year":year,"by_line_id":{
+        str(line["id"]):{"group_key":group_keys.get(str(line["id"]),normalize(line["item_name"])),"factor":factor_meta.get(str(line["id"]),{})}
+        for line in lines
+    }}
+    findings = run_rules(quality_lines, context)
+    for finding in findings:
+        payload = {"rule_id":finding.rule_id,"severity":finding.severity,"message":finding.message,"evidence":finding.evidence}
+        _evidence(conn,int(finding.line_id),"finding",payload)
+    return {"batch_id":batch_id,"line_count":len(lines),"finding_count":len(findings)}

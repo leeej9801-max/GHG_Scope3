@@ -1,0 +1,7 @@
+line_id,item_name,quantity,unit,amount,currency,supplier_id,period
+AL-FORM,알루미늄 구매,2,kg,1000,KRW,S-01,2024-01
+AL-DIRECT,알루미늄 구매,2,kg,1200,KRW,S-02,2024-01
+NO-FACTOR,WF6 실린더,1,kg,2000,KRW,S-03,2024-01
+NO-AMOUNT,WF6 구매,,kg,,KRW,S-04,2024-01
+UNIT-ERROR,염소,1,L,25,KRW,S-05,2024-01
+LOW-CANDIDATE,저신뢰 품목,1,kg,3000,KRW,S-06,2024-01
