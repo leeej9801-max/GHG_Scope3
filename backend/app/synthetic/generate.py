@@ -57,7 +57,7 @@ def validate_catalog(catalog: list[dict[str, str]], keiti: list[dict[str, str]],
         assert item["group"] in {"gas", "wafer", "metal", "special", "plastic"}, key
         assert item["rule_list"] in {"0", "1"} and item["out_of_list_test"] in {"0", "1"}, key
         assert item["price_basis"] == "가정", key
-        assert item["naics_basis"] and item["unit"] and 3 <= len(item["name_variants"].split("|")) <= 6, key
+        assert "가정" in item["naics_basis"] and item["unit"] and 3 <= len(item["name_variants"].split("|")) <= 6, key
         assert 0 < float(item["price_krw_min"]) < float(item["price_krw_max"]), key
         assert 0 < float(item["qty_min"]) < float(item["qty_max"]), key
         assert item["naics_code"] in codes, f"USEEIO에 없는 NAICS: {key} / {item['naics_code']}"
@@ -122,9 +122,9 @@ def generate(
 
     rule_items = [x for x in catalog if x["rule_list"] == "1"]
     out_items = [x for x in catalog if x["out_of_list_test"] == "1"]
-    if rows < len(rule_items) + len(out_items):
+    if rows < len(rule_items) + 2 * len(out_items):
         raise ValueError("필수 품목 출현 수보다 요청 행 수가 작습니다")
-    selected = [rng.choice(rule_items) for _ in rule_items]
+    selected = list(rule_items)
     for item in out_items:
         selected.extend([item, item])
     selected.extend(rng.choice(catalog) for _ in range(rows - len(selected)))
@@ -181,10 +181,9 @@ def generate(
     if error_per_type:
         available = list(range(rows))
         rng.shuffle(available)
-        chosen = available[:len(ERROR_TYPES) * error_per_type]
-        assignments = {kind: chosen[i * error_per_type:(i + 1) * error_per_type] for i, kind in enumerate(ERROR_TYPES)}
-        duplicate_candidates = [i for i in available if i not in chosen]
-        rng.shuffle(duplicate_candidates)
+        if rows <= len(ERROR_TYPES) * error_per_type:
+            raise ValueError("중복 원천으로 쓸 정상 행이 필요합니다")
+        duplicate_candidates = available
         present_before_duplicates = Counter(line["item_key"] for line in lines)
         safe_duplicate_targets = []
         for candidate in duplicate_candidates:
@@ -197,7 +196,36 @@ def generate(
                     break
         if len(safe_duplicate_targets) != error_per_type:
             raise ValueError("필수 품목 커버리지를 유지할 중복 오류 행을 찾지 못했습니다")
-        assignments["duplicate_line"] = safe_duplicate_targets
+        duplicate_target_set = set(safe_duplicate_targets)
+        remaining = [i for i in available if i not in duplicate_target_set]
+        assignments = {"duplicate_line": safe_duplicate_targets}
+        for index, kind in enumerate(kind for kind in ERROR_TYPES if kind != "duplicate_line"):
+            start = index * error_per_type
+            assignments[kind] = remaining[start:start + error_per_type]
+        all_error_indices = {i for indices in assignments.values() for i in indices}
+        source_candidates = [i for i in range(rows) if i not in all_error_indices]
+        if not source_candidates:
+            raise ValueError("중복 원천으로 쓸 정상 행이 필요합니다")
+
+        # Duplicate inputs are removed during correct processing, so exclude
+        # their underlying rows when scaling the ground truth to the target.
+        for i in safe_duplicate_targets:
+            truths[i]["spend_estimate_kg"] = 0.0
+            truths[i]["true_kg_a"] = 0.0
+            truths[i]["true_kg_b"] = 0.0
+        surviving_total = sum(
+            float(t["true_kg_a"]) if t["expected_factor"] != "none" else float(t["spend_estimate_kg"])
+            for i, t in enumerate(truths) if i not in duplicate_target_set
+        )
+        correction = target_total_kg / surviving_total
+        for line, truth in zip(lines, truths):
+            line["quantity"] *= correction
+            line["amount"] *= correction
+            truth["spend_estimate_kg"] *= correction
+            truth["true_kg_a"] *= correction
+            truth["true_kg_b"] *= correction
+        scale *= correction
+
         for kind, indices in assignments.items():
             for i in indices:
                 line = lines[i]
@@ -210,10 +238,21 @@ def generate(
                     line["currency"] = "KRW"
                     detail = "금액은 USD 값인데 통화가 KRW로 기록됨"
                 elif kind == "duplicate_line":
-                    source = lines[(i + rows // 2) % rows]
+                    source_index = rng.choice(source_candidates)
+                    source = lines[source_index]
                     for field in ("item_key", "item_name", "quantity", "unit", "amount", "currency", "supplier_id", "period"):
                         line[field] = source[field]
-                    detail = f"{source['line_id']}와 동일한 품목·수량·금액·공급사·기간"
+                    source_truth = truths[source_index]
+                    truths[i].update({
+                        "item_key": source_truth["item_key"],
+                        "expected_factor": source_truth["expected_factor"],
+                        "spend_estimate_kg": 0.0,
+                        "true_kg_a": 0.0,
+                        "true_kg_b": 0.0,
+                        "scenario_a_multiplier": source_truth["scenario_a_multiplier"],
+                        "scenario_b_multiplier": source_truth["scenario_b_multiplier"],
+                    })
+                    detail = f"{source['line_id']}와 동일한 품목·수량·금액·공급사·기간; 중복 제거 대상"
                 elif kind == "missing_quantity":
                     line["quantity"] = ""
                     detail = "수량 누락"
@@ -227,7 +266,7 @@ def generate(
                 truths[i]["error_type"] = kind
                 truths[i]["error_detail"] = detail
 
-    # Truth is linked by line_id and represents the correct uncorrupted values.
+    # Truth is linked by line_id; duplicate rows represent zero after deduplication.
     target_basis = sum((float(t["true_kg_a"]) if t["expected_factor"] != "none" else float(t["spend_estimate_kg"])) for t in truths)
     # A small generated test can target another total; it uses the same ±1% rule.
     assert len(lines) == rows
@@ -267,7 +306,7 @@ def generate(
             "uncatalogued_scenario_a_multiplier": [0.5, 2.0],
             "uncatalogued_scenario_b_multiplier": {"gas_special": [2.0, 5.0], "other": [0.5, 2.0]},
             "factor_covered_true_emissions": "두 시나리오 모두 구매 수량 × 제품 계수",
-            "duplicate_error_truth": "원래 truth를 유지하고 중복 행으로 인한 입력 오류를 표시",
+            "duplicate_error_truth": "오류 없는 source 행의 품목·계수를 연결하고 배출량 truth는 0으로 둔다. 중복 제거로 처리한다",
             "supplier_response_rate_reference": "84% (S046); 소수점 반올림",
         },
     }
