@@ -1,8 +1,10 @@
 from fastapi import FastAPI, HTTPException
 import psycopg
 from app.db.connection import conninfo
+from app.api.routes import router as pipeline_router
 
 app = FastAPI(title="GHG Scope 3")
+app.include_router(pipeline_router)
 
 @app.get("/health")
 def health():
