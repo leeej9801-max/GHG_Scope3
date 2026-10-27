@@ -1,0 +1,56 @@
+"""행마다 한 단계 상향할 때 필요한 데이터와 담당자를 판정한다."""
+
+from dataclasses import dataclass
+from typing import Literal, Mapping, Any
+
+from app.methods.decide import Method
+
+
+Who = Literal["회사 내부", "공급사"]
+
+
+@dataclass(frozen=True)
+class Upgrade:
+    next_method: Method | None
+    needs: list[str]
+    who: Who | None
+    note: str
+
+
+_HYBRID_NOTE = "ADR 0005 결정 15: Scope 1·2만으로는 하이브리드가 완성되지 않는다(이중 계상)."
+
+
+def upgrade_path(line: Mapping[str, Any]) -> Upgrade:
+    """상향 경로를 돌려준다. 불완전 하이브리드는 두 상류 입력이 필요하다."""
+    method = line["current_method"]
+    if method == "spend_based":
+        if line["has_domestic_factor"]:
+            needs = [] if line["has_quantity"] else ["구매 물량"]
+            return Upgrade("average_data", needs, "회사 내부", "국내 평균 계수와 구매 물량으로 상향합니다.")
+        return Upgrade(
+            "hybrid",
+            ["공급사 Scope 1·2 총량", "매출(할당 기준)", "투입 소재 목록과 물량"],
+            "공급사",
+            _HYBRID_NOTE,
+        )
+    if method == "average_data":
+        return Upgrade(
+            "hybrid",
+            ["공급사 Scope 1·2 총량", "매출(할당 기준)", "투입 소재 목록과 물량"],
+            "공급사",
+            _HYBRID_NOTE,
+        )
+    if method == "hybrid":
+        if line["hybrid_complete"]:
+            return Upgrade("supplier_specific", ["제품 탄소발자국(PCF)"], "공급사", _HYBRID_NOTE)
+        return Upgrade(
+            "hybrid",
+            ["투입 소재 목록과 물량", "기타 상류 데이터"],
+            "공급사",
+            _HYBRID_NOTE,
+        )
+    if method == "supplier_specific":
+        return Upgrade(None, [], None, "이미 가장 구체적인 산정 방법입니다.")
+    if method == "none":
+        return Upgrade(None, [], None, "현재 산정 방법이 없어 상향 경로를 정할 수 없습니다.")
+    raise ValueError(f"지원하지 않는 산정 방법입니다: {method!r}")
