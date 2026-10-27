@@ -32,7 +32,7 @@ def read_csv(path: Path, encoding: str = "utf-8") -> list[dict[str, str]]:
 def write_csv(path: Path, rows: list[dict[str, Any]], fields: list[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=fields, lineterminator="\n")
+        writer = csv.DictWriter(file, fieldnames=fields, lineterminator="\n", extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -285,7 +285,8 @@ def generate(
     assert all((2 <= float(t["scenario_b_multiplier"]) <= 5 if item_by_key[t["item_key"]]["group"] in {"gas", "special"} else 0.5 <= float(t["scenario_b_multiplier"]) <= 2)
                for t in truths if t["expected_factor"] == "none")
 
-    purchase_fields = ["line_id", "item_key", "item_name", "quantity", "unit", "amount", "currency", "supplier_id", "period"]
+    # item_key는 정답이라 구매 데이터에 쓰지 않는다(truth.csv에만). 매칭이 정답을 보지 못하게 한다
+    purchase_fields = ["line_id", "item_name", "quantity", "unit", "amount", "currency", "supplier_id", "period"]
     truth_fields = ["line_id", "item_key", "expected_factor", "spend_estimate_kg", "true_kg_a", "true_kg_b", "scenario_a_multiplier", "scenario_b_multiplier", "error_type", "error_detail"]
     write_csv(out / "purchase_lines.csv", lines, purchase_fields)
     write_csv(out / "truth.csv", truths, truth_fields)

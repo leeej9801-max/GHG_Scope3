@@ -46,9 +46,9 @@ def test_domains_and_scenario_ranges(tmp_path):
     assert sum(int(row["responded"]) for row in suppliers) == 8
     assert Counter(row["error_type"] for row in truth if row["error_type"]) == Counter({kind: 2 for kind in ERROR_TYPES})
     catalog = {row["item_key"]: row for row in read_csv(SOURCES["catalog_path"])}
-    assert all(sum(line["item_key"] == key for line in lines) >= 1
+    assert all(sum(row["item_key"] == key for row in truth) >= 1
                for key, item in catalog.items() if item["rule_list"] == "1")
-    assert all(sum(line["item_key"] == key for line in lines) >= 2
+    assert all(sum(row["item_key"] == key for row in truth) >= 2
                for key, item in catalog.items() if item["out_of_list_test"] == "1")
     assert abs(params["baseline_total_kg"] - 1_000_000) / 1_000_000 <= 0.01
     assert all(float(row["scenario_a_multiplier"]) == 1 and float(row["scenario_b_multiplier"]) == 1
@@ -92,8 +92,10 @@ def test_rule_items_always_present_and_duplicates_match_source(tmp_path):
         out = tmp_path / str(seed)
         run(out, seed=seed)
         lines, truth = read_csv(out / "purchase_lines.csv"), read_csv(out / "truth.csv")
-        assert rule_keys <= {line["item_key"] for line in lines}
+        assert rule_keys <= {row["item_key"] for row in truth}
+        assert "item_key" not in lines[0]  # 정답 누출 방지
         for line, expected in zip(lines, truth):
             if expected["error_type"] == "duplicate_line":
-                assert expected["item_key"] == line["item_key"]
+                source_id = expected["error_detail"].split("와 동일한")[0]
+                assert expected["item_key"] == next(t["item_key"] for t in truth if t["line_id"] == source_id)
                 assert float(expected["true_kg_a"]) == float(expected["true_kg_b"]) == 0
