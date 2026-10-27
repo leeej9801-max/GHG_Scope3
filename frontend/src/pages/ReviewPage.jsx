@@ -4,7 +4,7 @@ import MockNotice from '@/components/MockNotice'
 import LineModal from '@/components/LineModal'
 import { ErrorLine, Heading } from '@/components/PageChrome'
 import useBatchData from '@/lib/useBatchData'
-import { asLines, calcOf, kg, tonnes } from '@/lib/format'
+import { asLines, calcOf, kg } from '@/lib/format'
 import { labels, statuses } from '@/lib/status'
 
 export default function ReviewPage() {
@@ -82,7 +82,7 @@ function ReviewTable({ lines, openLine }) {
             <th>공급사</th>
             <th>상태</th>
             <th className="r">수량</th>
-            <th className="r">kgCO2e / tCO2e</th>
+            <th className="r">배출량 (kgCO2e)</th>
           </tr>
         </thead>
         <tbody>
@@ -110,9 +110,7 @@ function ReviewRow({ line, onOpen }) {
       <td>{line.supplier || '—'}</td>
       <td><StatusChip status={line.status} /></td>
       <td className="r num">{kg(line.quantity)} {line.unit}</td>
-      <td className="r num">
-        {kg(calculation?.kgco2e)} / {tonnes(calculation?.kgco2e)}
-      </td>
+      <td className="r num">{calculation ? kg(calculation.kgco2e) : <span className="sub">계산 전</span>}</td>
     </tr>
   )
 }

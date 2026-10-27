@@ -156,6 +156,40 @@
 .chart-grid h3{font-size:14px}
 .chart-grid small{color:var(--sub)}
 .highlight{background:var(--warn-bg)}
+.u7-side .u7-card{display:flex;
+  flex-direction:column;
+  gap:12px}
+.u7-side .field{display:flex;
+  flex-direction:column;
+  gap:4px}
+.u7-side .field .val{margin:0}
+.u7-side .lb{font-size:13px;
+  color:var(--sub)}
+.stat-row.tight{margin:0;
+  gap:4px}
+.export-row{display:flex;
+  flex-wrap:wrap;
+  align-items:flex-end;
+  gap:12px}
+.export-row .lb{display:flex;
+  flex-direction:column;
+  gap:6px;
+  min-width:200px}
+.pf{display:flex;
+  flex-direction:column;
+  gap:24px}
+.pf .inp{height:36px;
+  padding:4px 10px;
+  border:1px solid var(--line);
+  border-radius:var(--r-sm);
+  font:inherit}
+.pf-tbl tr.hl td{background:var(--warn-bg)}
+.pf-tbl .r{text-align:right}
+.pf-chart{width:100%;
+  height:auto}
+.pf-sub-h{margin:12px 0 4px !important;
+  font-size:14px;
+  font-weight:600}
 .head>.btn{margin-left:auto}
 @media(max-width:900px){.topbar-in{height:auto;
   min-height:56px;

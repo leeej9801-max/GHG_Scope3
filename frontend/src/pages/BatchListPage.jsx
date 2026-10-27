@@ -37,13 +37,21 @@ export default function BatchListPage() {
               <tr key={batch.id}>
                 <td>
                   <Link to={`/scope3/batches/${batch.id}/review`}>
-                    #{batch.id} · {batch.category}
+                    배치 {batch.id}
                   </Link>
                 </td>
                 <td>{batch.source_name}</td>
                 <td className="num">{batch.report_year}</td>
                 <td className="num">{batch.line_count}</td>
-                <td>{statusSummary(batch.status_counts)}</td>
+                <td>
+                  <span className="stat-row tight">
+                    {Object.entries(batch.status_counts || {}).filter(([, n]) => n).map(([status, n]) => (
+                      <span key={status} className={`chip ${status === 'reviewed' ? 'ok' : status === 'excluded_error' ? 'bad' : 'wait'}`}>
+                        {labels[status] || status} {n}
+                      </span>
+                    ))}
+                  </span>
+                </td>
                 <td>{batch.confirmed ? '확정' : '미확정'}</td>
               </tr>
             ))}
@@ -55,8 +63,3 @@ export default function BatchListPage() {
   )
 }
 
-function statusSummary(counts = {}) {
-  return Object.entries(counts)
-    .map(([status, count]) => `${labels[status] || status} ${count}`)
-    .join(' · ')
-}

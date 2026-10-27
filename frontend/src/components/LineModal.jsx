@@ -3,6 +3,7 @@ import api from '@/api/client'
 import { useProcessor } from '@/lib/processorContext'
 import { ErrorLine } from '@/components/PageChrome'
 import { calcOf, kg } from '@/lib/format'
+import { METHODS, RULES, SEVERITY, SOURCES, term } from '@/lib/terms'
 
 export default function LineModal({ line, batchId, close, refresh }) {
   const [options, setOptions] = useState(null)
@@ -14,7 +15,8 @@ export default function LineModal({ line, batchId, close, refresh }) {
   const [reason, setReason] = useState('')
   const [supplierKind, setSupplierKind] = useState('pcf')
   const [supplierValue, setSupplierValue] = useState('')
-  const [supplierUnit, setSupplierUnit] = useState('kgCO2e')
+  // 공급사 제품 배출량은 "제품 1단위당"이라 단위는 구매 단위(kg 등)가 기본
+  const [supplierUnit, setSupplierUnit] = useState(line.unit || '')
   const [hybrid, setHybrid] = useState({
     scope12_allocated_kgco2e: '',
     materials: '',
@@ -213,11 +215,13 @@ function Candidate({ candidate }) {
       <p>
         {candidate.name}
         {candidate.price_range && (
-          <span className="range">{candidate.price_range.join(' ~ ')}</span>
+          <span className="range">
+            {candidate.price_range.min} ~ {candidate.price_range.max} kgCO2e/kg
+          </span>
         )}
       </p>
       <p className="hint">
-        계수 {candidate.source} · {candidate.unit} · {candidate.kgco2e} kgCO2e
+        {term(SOURCES, candidate.source)} · {candidate.kgco2e} kgCO2e/{candidate.unit}
       </p>
     </>
   )
@@ -310,7 +314,10 @@ function FindingsSection({ line, reason, setReason, busy, user, act }) {
 function Finding({ lineId, finding, reason, setReason, busy, user, act }) {
   return (
     <div className="finding">
-      <b>{finding.rule_id}</b> · {finding.severity} · {finding.message}
+      <span className={`chip ${finding.severity === 'error' ? 'bad' : 'wait'}`}>
+        {term(SEVERITY, finding.severity)}
+      </span>{' '}
+      <b>{term(RULES, finding.rule_id)}</b> · {finding.message}
       {finding.severity === 'error' && (
         <div className="inline-form">
           <input
@@ -356,9 +363,11 @@ function CalculationSection({ line }) {
       <h3>계산 · 증빙</h3>
       {calculation ? (
         <>
-          <p>{calculation.method} · {kg(calculation.kgco2e)} kgCO2e</p>
+          <p><b>{kg(calculation.kgco2e)} kgCO2e</b> · {term(METHODS, calculation.method)}</p>
           <p className="hint">{calculation.assumptions?.formula || '계산식 정보 없음'}</p>
-          <pre>{JSON.stringify(calculation.assumptions || {}, null, 2)}</pre>
+          {(calculation.assumptions?.assumptions || []).map((text) => (
+            <p key={text} className="hint">가정: {text}</p>
+          ))}
         </>
       ) : (
         <p className="hint">형태·업종을 정하면 계산됩니다.</p>
@@ -378,8 +387,8 @@ function SupplierSection(props) {
         value={supplierKind}
         onChange={(event) => setSupplierKind(event.target.value)}
       >
-        <option value="pcf">제품 PCF</option>
-        <option value="hybrid">하이브리드</option>
+        <option value="pcf">공급사가 준 제품 배출량</option>
+        <option value="hybrid">공급사가 준 공정 데이터</option>
       </select>
       {supplierKind === 'pcf' ? <PcfFields {...props} /> : <HybridFields {...props} />}
       <button className="btn sm" disabled={disabled} onClick={saveSupplier}>
@@ -402,23 +411,30 @@ function PcfFields({ supplierValue, setSupplierValue, supplierUnit, setSupplierU
         type="number"
         value={supplierValue}
         onChange={(event) => setSupplierValue(event.target.value)}
-        placeholder="PCF kgCO2e"
+        placeholder="제품 1단위당 배출량 (kgCO2e)"
+        aria-label="제품 1단위당 배출량"
       />
       <input
         className="inp"
         value={supplierUnit}
         onChange={(event) => setSupplierUnit(event.target.value)}
-        aria-label="PCF 단위"
-        placeholder="단위"
+        aria-label="제품 단위"
+        placeholder="제품 단위 (예: kg)"
       />
     </>
   )
 }
 
+const HYBRID_LABELS = {
+  scope12_allocated_kgco2e: '공급사 직접·전력 배출 중 이 품목 몫 (kgCO2e)',
+  materials: '투입 소재 목록',
+  other_upstream: '그 밖의 상류 배출 (kgCO2e)',
+}
+
 function HybridFields({ hybrid, setHybrid }) {
   return Object.keys(hybrid).map((key) => (
     <label className="lb" key={key}>
-      {key}
+      {HYBRID_LABELS[key]}
       <input
         className="inp"
         value={hybrid[key]}

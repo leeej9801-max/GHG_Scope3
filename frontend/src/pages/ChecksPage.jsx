@@ -5,6 +5,7 @@ import LineModal from '@/components/LineModal'
 import { ErrorLine, Heading } from '@/components/PageChrome'
 import useBatchData from '@/lib/useBatchData'
 import { asLines } from '@/lib/format'
+import { RULES, SEVERITY, term } from '@/lib/terms'
 
 export default function ChecksPage() {
   const { id } = useParams()
@@ -61,20 +62,24 @@ function FindingsTable({ groups, openLine }) {
       <table className="data-table">
         <thead>
           <tr>
-            <th>규칙 ID</th>
-            <th>심각도</th>
-            <th>메시지</th>
-            <th>행 수</th>
-            <th>행</th>
+            <th>점검 항목</th>
+            <th>수준</th>
+            <th>설명</th>
+            <th className="r">행 수</th>
+            <th>해당 품목</th>
           </tr>
         </thead>
         <tbody>
           {groups.map((group) => (
             <tr key={group.rule}>
-              <td>{group.rule}</td>
-              <td>{group.severity}</td>
+              <td>{term(RULES, group.rule)}</td>
+              <td>
+                <span className={`chip ${group.severity === 'error' ? 'bad' : 'wait'}`}>
+                  {term(SEVERITY, group.severity)}
+                </span>
+              </td>
               <td>{group.message}</td>
-              <td className="num">{group.rows.length}</td>
+              <td className="r num">{group.rows.length}</td>
               <td>
                 {group.rows.map((line) => (
                   <button
@@ -82,7 +87,7 @@ function FindingsTable({ groups, openLine }) {
                     className="text-btn"
                     onClick={() => openLine(line)}
                   >
-                    {line.line_ref}
+                    {line.item_name}
                   </button>
                 ))}
               </td>

@@ -17,7 +17,7 @@ export function Heading({ title, batch, confirmed, children }) {
       {batch && (
         <>
           <span className="meta">
-            배치 #{batch.id} · {batch.category} · {batch.report_year}
+            배치 {batch.id} · {batch.category === 'cat1' ? '구매한 상품과 서비스' : batch.category} · {batch.report_year}년
           </span>
           <Unconfirmed confirmed={confirmed} />
         </>

@@ -343,7 +343,7 @@ function sampleRun() {
   return {
     id: 1,
     created_at: '2026-10-27',
-    label: '실측 seed 1~3',
+    label: '첫 평가',
     seeds: [1, 2, 3],
     b1_seeds: [1],
     basis: '합성 데이터 기준',
