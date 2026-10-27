@@ -1,0 +1,2 @@
+line_id,item_key,expected_factor,spend_estimate_kg,true_kg_a,true_kg_b,scenario_a_multiplier,scenario_b_multiplier,error_type,error_detail
+line_0001,argon,keiti_2021:아르곤,1,0.723594,0.723594,1,1,,
