@@ -138,6 +138,13 @@ codex exec review
 - 작업자의 "시험 통과" 보고는 증거로 쓰지 않는다. 오케스트레이터가 직접 실행한다.
 - 요청서에 "완료 조건 ↔ 시험 이름" 표를 넣는다. 시험이 없는 완료 조건은 `시험 없음`으로 적는다.
 
+- **Codex가 시험을 돌리게 하는 방법 (2026-10-27 진단·확인)**: 원인은 샌드박스 계정(`CodexSandboxOnline`)이 `C:\Users\leeej\AppData\Roaming\uv\python`(uv가 받은 Python)을 읽지 못해 `.venv`의 `python.exe`와 `uv`가 실행되지 않는 것이었다.
+  1. Python을 접근 가능한 곳에 한 번 설치: `UV_PYTHON_INSTALL_DIR=C:\dev\ghg\_tools\py uv python install 3.12` (설치 완료, 저장소 밖)
+  2. **디스패치 전에 오케스트레이터가 워크트리 `backend`에서** `UV_LINK_MODE=copy uv sync --python C:\dev\ghg\_tools\py\cpython-3.12-windows-x86_64-none\python.exe`로 `.venv`를 만든다. 작업자는 `uv`를 쓰지 않는다.
+  3. 작업자는 `.env.test`를 읽어 `$env:KEY`로 설정한 뒤 `cd backend; .\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider tests/...`로 실행한다. `-p no:cacheprovider`가 없으면 출력이 돌아오지 않는 일이 있었다(원인 미확인). 3개 시험에 약 40초.
+  4. 확인: T-16 워크트리에서 단위 시험 3개와 DB 시험 2개(skip 0)가 Codex 샌드박스에서 통과.
+  5. 그래도 작업자의 "통과" 보고는 증거로 쓰지 않고 오케스트레이터가 다시 실행한다. 새 의존성을 추가한 작업은 오케스트레이터가 `uv sync`를 다시 해야 한다.
+
 ### 작업자·리뷰어 규칙
 
 - 지시문의 "범위" 밖 파일은 고치지 않는다.
