@@ -37,13 +37,14 @@ def index(conn, embedder):
         vectors = embedder.embed([entry[2] for entry in batch])
         if len(vectors) != len(batch):
             raise ValueError("임베더가 요청 수와 다른 벡터 수를 반환했습니다")
-        conn.executemany(
-            "INSERT INTO factor_embedding (factor_id, model_name, text_hash, embedding) "
-            "VALUES (%s, %s, %s, %s::vector) ON CONFLICT (factor_id, model_name) "
-            "DO UPDATE SET text_hash = EXCLUDED.text_hash, embedding = EXCLUDED.embedding",
-            [(entry[0], embedder.model_name, entry[1], vector_literal(vector))
-             for entry, vector in zip(batch, vectors)],
-        )
+        with conn.cursor() as cur:
+            cur.executemany(
+                "INSERT INTO factor_embedding (factor_id, model_name, text_hash, embedding) "
+                "VALUES (%s, %s, %s, %s::vector) ON CONFLICT (factor_id, model_name) "
+                "DO UPDATE SET text_hash = EXCLUDED.text_hash, embedding = EXCLUDED.embedding",
+                [(entry[0], embedder.model_name, entry[1], vector_literal(vector))
+                 for entry, vector in zip(batch, vectors)],
+            )
     return len(pending)
 
 

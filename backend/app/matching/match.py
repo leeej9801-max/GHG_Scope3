@@ -26,10 +26,13 @@ def _rules():
 
 def _rule_match(query):
     normalized = normalize(query)
+    tokens = set(re.split(r"[^\w]+", normalized))
     for rule in _rules():
         for alias in rule["aliases"].split("|"):
             key = normalize(alias)
-            if len(key) <= 2 or key.isascii():
+            if len(key) <= 2:  # 짧은 별칭(은, 인, si 등)은 토큰 전체가 같을 때만
+                found = key in tokens
+            elif key.isascii():
                 pattern = rf"(?<![a-z0-9]){re.escape(key)}(?![a-z0-9])"
                 found = re.search(pattern, normalized) is not None
             else:
@@ -90,7 +93,7 @@ def match_item(item_name, *, conn, embedder, top_n=10):
     expanded, _ = expand(query)
     vector = embedder.embed([expanded])[0]
     model_name = embedder.model_name
-    rows = conn.execute(
+    rows = list(conn.execute(
         "SELECT f.id, f.name, f.source, f.unit, f.kgco2e, f.category_minor, "
         "1 - (e.embedding <=> %s::vector) AS similarity "
         "FROM factor f JOIN factor_embedding e ON e.factor_id = f.id "
@@ -98,7 +101,7 @@ def match_item(item_name, *, conn, embedder, top_n=10):
         "AND f.source IN ('keiti_2021', 'kr_lci') AND e.model_name = %s "
         "ORDER BY e.embedding <=> %s::vector",
         (vector_literal(vector), model_name, vector_literal(vector)),
-    ).fetchall()
+    ))  # psycopg 커서와 시험용 목록 모두 반복 가능
     if not rows:
         return _no_result()
     candidates = [dict(factor_id=row[0], name=row[1], source=row[2], unit=row[3], kgco2e=row[4],
