@@ -35,14 +35,14 @@ def calc_spend_based(amount, currency, report_year, kgco2e_per_usd, usd_year, fx
     emissions = usd_amount * ratio * factor
     if not isfinite(emissions):
         raise ValueError("계산 결과가 유한한 숫자가 아닙니다")
-    formula = (f"{amount:g} {currency}" + (f" ÷ {fx:g} KRW/USD" if currency == "KRW" else "") +
-               f" × 보정비율 {ratio:g} × {factor:g} kgCO2e/USD = {emissions:g} kgCO2e")
+    formula = (f"{amount:.10g} {currency}" + (f" ÷ {fx:.10g} KRW/USD" if currency == "KRW" else "") +
+               f" × 보정비율 {ratio:.10g} × {factor:.10g} kgCO2e/USD = {emissions:.10g} kgCO2e")
     return CalcResult(
         method="spend_based", kgco2e=emissions, formula=formula,
         inputs={"amount": amount, "currency": currency, "usd_amount": usd_amount, "report_year": report_year,
                 "kgco2e_per_usd": factor, "usd_year": usd_year, "fx_krw_per_usd": fx,
                 "fx_source": fx_source, "price_adjustment_ratio": ratio},
         complete=True, missing=[],
-        assumptions=[f"환율 출처: {fx_source} ({fx:g} KRW/USD)",
-                     f"물가 보정: {usd_year} USD → {report_year}년, 비율 {ratio:g}"],
+        assumptions=[f"환율 출처: {fx_source} ({fx:.10g} KRW/USD)",
+                     f"물가 보정: {usd_year} USD → {report_year}년, 비율 {ratio:.10g}"],
     )

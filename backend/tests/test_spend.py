@@ -23,7 +23,7 @@ def test_spend_calculation_matches_hand_expression():
     expected = (100_000_000 / 1363.4381) * 0.5
     assert result.kgco2e == pytest.approx(expected)
     assert "100000000 KRW" in result.formula
-    assert "1363.44 KRW/USD" in result.formula
+    assert "1363.4381 KRW/USD" in result.formula  # 증빙 식은 환율을 자르지 않는다
     assert "0.5 kgCO2e/USD" in result.formula
     assert "FRED AEXKOUS" in result.assumptions[0]
 
