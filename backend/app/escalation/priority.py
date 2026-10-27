@@ -161,7 +161,8 @@ def request_list(
     by_supplier: dict[str, list[Mapping[str, Any]]] = {rank.supplier_id: [] for rank in ranks}
     for line in rows:
         sid = str(line["supplier_id"])
-        if sid in by_supplier and upgrade_path(line).next_method is not None:
+        # 회사 내부 데이터(구매 물량)는 공급사에게 요청하지 않는다
+        if sid in by_supplier and upgrade_path(line).who == "공급사":
             by_supplier[sid].append(line)
 
     actionable = [rank for rank in ranks if by_supplier[rank.supplier_id]]

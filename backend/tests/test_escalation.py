@@ -110,10 +110,9 @@ def test_request_list_deduplicates_needs_and_limits_top_n():
     assert result[0].next_methods == {"supplier_specific": 1}
 
     combined = request_list(lines[:2], [supplier("a")], top_n=1)[0]
-    assert combined.needs == [
-        "구매 물량",
+    assert combined.needs == [  # 구매 물량은 회사 내부 데이터라 공급사 요청에 넣지 않는다
         "공급사 Scope 1·2 총량",
         "매출(할당 기준)",
         "투입 소재 목록과 물량",
     ]
-    assert combined.target_line_count == 2
+    assert combined.target_line_count == 1
