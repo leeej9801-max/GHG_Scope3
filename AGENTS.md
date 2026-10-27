@@ -129,6 +129,7 @@ codex exec review
   - herdr 워크스페이스는 PowerShell에서 만든다. bash(Git Bash)에서 `--cwd`를 넘기면 작업 폴더가 홈(`~`)으로 잡혔다. Codex를 띄운 뒤 지시문을 보내기 전에 `herdr agent get`의 `cwd`가 워크트리인지 확인한다.
   - herdr `agent prompt`로 보낸 긴 지시문이 입력창에만 들어가고 제출되지 않는 일이 2번 있었다. Enter 전송은 보안 검사가 거부한다. 이때는 사용자에게 Enter를 부탁하거나 헤드리스 `codex exec`로 바꾼다. 헤드리스는 `< /dev/null`로 표준 입력을 닫는다.
   - 지시문에 "파일은 `Get-Content -Encoding utf8`로 읽어라"를 넣는다. PowerShell 5.1이 BOM 없는 UTF-8 한글 파일을 ANSI로 읽어 깨진다.
+  - 헤드리스 `codex exec`(승인 정책 never)에서는 Codex가 커밋하지 못한다. 워크트리의 git 메타데이터(`.git/worktrees/T-xx`)가 샌드박스 쓰기 범위 밖이다(T-05·T-08a). 작업자 산출물은 오케스트레이터가 `task/T-xx`에 커밋하고 메시지에 그 사실을 적는다.
 
 ### 작업자·리뷰어 규칙
 
