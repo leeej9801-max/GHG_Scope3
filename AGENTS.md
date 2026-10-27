@@ -124,6 +124,11 @@ codex exec review
 - herdr의 `agent start`는 패널이 셸 프롬프트 상태일 때만 된다. 패널 분할은 `herdr pane split <pane_id> --direction right|down --cwd <경로> --no-focus`.
 - `--dangerously-bypass-approvals-and-sandbox`는 쓰지 않는다.
 - `codex exec --worktree`(Codex 관리 워크트리)는 쓰지 않는다. 위치와 브랜치를 오케스트레이터가 정한다.
+- **Codex 실행 전 확인 (2026-10-27 장애에서 배운 것)**:
+  - Codex 데스크톱 앱이 켜져 있으면 CLI 샌드박스의 셸 명령이 응답하지 않았다(첫 파일 읽기부터 1분 넘게 멈춤, 단일·병렬·herdr·헤드리스 모두). 앱을 끄자 단일·병렬 모두 명령당 2~5초로 정상이 됐다. 원인은 추정이다. 디스패치 전에 `codex.exe app-server` 프로세스가 있으면 사용자에게 앱을 꺼 달라고 한다.
+  - herdr 워크스페이스는 PowerShell에서 만든다. bash(Git Bash)에서 `--cwd`를 넘기면 작업 폴더가 홈(`~`)으로 잡혔다. Codex를 띄운 뒤 지시문을 보내기 전에 `herdr agent get`의 `cwd`가 워크트리인지 확인한다.
+  - herdr `agent prompt`로 보낸 긴 지시문이 입력창에만 들어가고 제출되지 않는 일이 2번 있었다. Enter 전송은 보안 검사가 거부한다. 이때는 사용자에게 Enter를 부탁하거나 헤드리스 `codex exec`로 바꾼다. 헤드리스는 `< /dev/null`로 표준 입력을 닫는다.
+  - 지시문에 "파일은 `Get-Content -Encoding utf8`로 읽어라"를 넣는다. PowerShell 5.1이 BOM 없는 UTF-8 한글 파일을 ANSI로 읽어 깨진다.
 
 ### 작업자·리뷰어 규칙
 
