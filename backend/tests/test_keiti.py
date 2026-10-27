@@ -61,7 +61,7 @@ def test_migration_filename_convention(tmp_path):
 def test_repository_migrations_follow_filename_convention():
     migrations = load_migrations(MIGRATIONS)
     assert migrations
-    assert [name for name, _ in migrations] == ["0001_init.sql"]
+    assert [name for name, _ in migrations] == ["0001_init.sql", "0002_factor_metadata.sql"]
 
 
 def test_database_load_is_repeatable_in_isolated_schema():
@@ -77,7 +77,7 @@ def test_database_load_is_repeatable_in_isolated_schema():
         admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
     isolated_dsn = make_conninfo(base_dsn, options=f"-csearch_path={schema}")
     try:
-        assert migrate(isolated_dsn) == (1, 0)
+        assert migrate(isolated_dsn) == (len(load_migrations(MIGRATIONS)), 0)
         first = load(str(FIXTURE), isolated_dsn)
         second = load(str(FIXTURE), isolated_dsn)
         with psycopg.connect(isolated_dsn) as conn:
