@@ -94,6 +94,8 @@ def run_pipeline(conn, batch_id, embedder, price_index=None):
     conn.execute("DELETE FROM match_candidate WHERE purchase_line_id IN (SELECT id FROM purchase_line WHERE batch_id=%s)", (batch_id,))
     conn.execute("DELETE FROM calc_line WHERE purchase_line_id IN (SELECT id FROM purchase_line WHERE batch_id=%s)", (batch_id,))
     conn.execute("DELETE FROM evidence WHERE purchase_line_id IN (SELECT id FROM purchase_line WHERE batch_id=%s) AND kind IN ('match','method','calc','finding')", (batch_id,))
+    group_keys = {}
+    factor_meta = {}
     for line in lines:
         review = conn.execute("SELECT status,selected_factor_id,form_text,naics_code,reviewed_by,reviewed_at FROM line_review WHERE purchase_line_id=%s", (line["id"],)).fetchone()
         review = dict(zip(("status","selected_factor_id","form_text","naics_code","reviewed_by","reviewed_at"), review))
@@ -104,12 +106,15 @@ def run_pipeline(conn, batch_id, embedder, price_index=None):
                     (line["id"],candidate["factor_id"],candidate["rank"],None,None,candidate.get("confidence"),matched.note))
             _evidence(conn,line["id"],"match",{"judgment":matched.judgment,"path":matched.path,"confidence":matched.confidence,"note":matched.note,"candidates":matched.candidates})
             top = matched.candidates[0] if matched.candidates else None
+            group_keys[str(line["id"])] = top["name"] if matched.judgment == "matched" and top else normalize(line["item_name"])
             form = form_check(line["item_name"], top["name"]) if top and matched.judgment == "matched" and not review["selected_factor_id"] and not review["form_text"] else None
-            chosen_id = review["selected_factor_id"] or (top["factor_id"] if top and not (form and form.needs_form) else None)
+            is_matched = matched.judgment == "matched" and not review["form_text"]
+            chosen_id = (review["selected_factor_id"] or (top["factor_id"] if top and not (form and form.needs_form) else None)) if is_matched else None
             factor = _factor(conn, chosen_id)
+            factor_meta[str(line["id"])] = ({"name":factor["name"],"source":factor["source"],"version":factor["version"],"unit":factor["unit"],"scope":factor["scope"]} if factor else {})
             pcf = conn.execute("SELECT 1 FROM line_input WHERE purchase_line_id=%s AND kind='pcf'",(line["id"],)).fetchone() is not None
             hybrid = conn.execute("SELECT 1 FROM line_input WHERE purchase_line_id=%s AND kind='hybrid'",(line["id"],)).fetchone() is not None
-            decision = decide(Available(pcf,hybrid,line["quantity"] is not None, factor is not None,line["amount"] is not None))
+            decision = decide(Available(pcf,hybrid,line["quantity"] is not None, is_matched and factor is not None,line["amount"] is not None))
             _evidence(conn,line["id"],"method",{"method":decision.method,"reason":decision.reason,"path":decision.path})
             if form and form.needs_form and not review["selected_factor_id"]:
                 decision_method = "none"
@@ -130,7 +135,10 @@ def run_pipeline(conn, batch_id, embedder, price_index=None):
             status = "reviewed"
         conn.execute("UPDATE line_review SET status=%s,updated_at=now(), reviewed_by=CASE WHEN %s='reviewed' THEN reviewed_by ELSE NULL END, reviewed_at=CASE WHEN %s='reviewed' THEN reviewed_at ELSE NULL END WHERE purchase_line_id=%s", (status,status,status,line["id"]))
     quality_lines = [{**line,"line_id":str(line["id"])} for line in lines]
-    context = {"report_year":year,"by_line_id":{str(x["id"]):{"group_key":normalize(x["item_name"])} for x in lines}}
+    context = {"report_year":year,"by_line_id":{
+        str(line["id"]):{"group_key":group_keys.get(str(line["id"]),normalize(line["item_name"])),"factor":factor_meta.get(str(line["id"]),{})}
+        for line in lines
+    }}
     findings = run_rules(quality_lines, context)
     for finding in findings:
         payload = {"rule_id":finding.rule_id,"severity":finding.severity,"message":finding.message,"evidence":finding.evidence}

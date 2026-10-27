@@ -23,9 +23,14 @@ def decide_status(value: StatusInput) -> str:
         return EXCLUDED_ERROR
     if value.judgment == "matched" and value.needs_form:
         return NEEDS_FORM
-    if value.judgment == "none" and not value.naics_code:
-        return NEEDS_NAICS
-    if value.quantity is None and not (value.amount is not None and value.naics_code):
+    if value.judgment == "none":
+        if value.amount is None:
+            return EXCLUDED_ERROR
+        if not value.naics_code:
+            return NEEDS_NAICS
+    if value.method == "spend_based" and not value.naics_code:
+        return NEEDS_NAICS if value.amount is not None else EXCLUDED_ERROR
+    if value.quantity is None and value.amount is None:
         return EXCLUDED_ERROR
     if value.method == "none":
         return EXCLUDED_ERROR

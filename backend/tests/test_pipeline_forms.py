@@ -18,7 +18,7 @@ def test_aluminum_requires_form_without_token_and_reports_range():
 def test_aluminum_form_token_suggests_variant():
     result=form_check("알루미늄 판", "알루미늄화성박", rows())
     assert not result.needs_form
-    assert result.suggested["factor_name"] == "알루미늄판"
+    assert result.suggested["factor_name"] == "알루미늄 판"
 
 
 def test_single_family_duplicate_names_and_unknown():
