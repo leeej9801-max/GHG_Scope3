@@ -1,4 +1,6 @@
 import csv
+from datetime import date, datetime
+from io import BytesIO
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -11,6 +13,7 @@ from app.db.connection import conninfo
 from app.pipeline import confirm, review, run
 from app.pipeline.forms import form_check
 from app.matching.embedder import OllamaEmbedder
+from openpyxl import load_workbook
 
 router = APIRouter()
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -28,6 +31,10 @@ class SupplierBody(BaseModel):
     payload: dict[str, Any]
 
 class UserBody(BaseModel):
+    user: str
+
+class ReviewBulkBody(BaseModel):
+    line_ids: list[int]
     user: str
 
 class AckBody(BaseModel):
@@ -55,14 +62,28 @@ async def upload_batch(file: UploadFile = File(...), category: str = Form(...), 
         raise HTTPException(status_code=400, detail="CSV 파일이 필요합니다")
     try:
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / Path(file.filename).name
+            suffix=Path(file.filename).suffix.lower()
+            if suffix not in {".csv",".xlsx"}:
+                raise HTTPException(status_code=400, detail="CSV 또는 XLSX 파일만 업로드할 수 있습니다")
+            source_path = Path(directory) / Path(file.filename).name
+            path = source_path if suffix == ".csv" else Path(directory) / (Path(file.filename).stem + ".csv")
             size = 0
-            with path.open("wb") as handle:
+            with source_path.open("wb") as handle:
                 while chunk := await file.read(64 * 1024):
                     size += len(chunk)
                     if size > MAX_UPLOAD_BYTES:
                         raise HTTPException(status_code=413, detail="업로드 파일은 5MB 이하여야 합니다")
                     handle.write(chunk)
+            if suffix == ".xlsx":
+                workbook=load_workbook(source_path, data_only=True, read_only=True)
+                try:
+                    sheet=workbook.worksheets[0]
+                    with path.open("w",encoding="utf-8-sig",newline="") as handle:
+                        writer=csv.writer(handle)
+                        for row in sheet.iter_rows(values_only=True):
+                            writer.writerow([v.isoformat() if isinstance(v,(date,datetime)) else ("" if v is None else str(v)) for v in row])
+                finally:
+                    workbook.close()
             try:
                 with path.open(encoding="utf-8-sig", newline="") as handle:
                     reader = csv.DictReader(handle)
@@ -138,7 +159,9 @@ def list_lines(batch_id: int, status: str | None = None):
                 folded.append(entry)
             calc=conn.execute("SELECT method,kgco2e,assumptions FROM calc_line WHERE purchase_line_id=%s ORDER BY id DESC LIMIT 1",(lid,)).fetchone()
             findings=[r[0] for r in conn.execute("SELECT payload FROM evidence WHERE purchase_line_id=%s AND kind='finding' ORDER BY id",(lid,))]
-            output.append({"id":lid,"line_ref":row[1],"item_name":row[2],"quantity":row[3],"unit":row[4],"amount":row[5],"currency":row[6],"status":row[7],"selected_factor_id":row[8],"form_text":row[9],"naics_code":row[10],"candidates":folded,"calculation":calc,"findings":findings})
+            link=conn.execute("SELECT l.supplier_data_id,l.basis,d.kind,l.hybrid_blocked,d.missing_reason FROM supplier_link l JOIN supplier_data d ON d.id=l.supplier_data_id WHERE l.purchase_line_id=%s",(lid,)).fetchone()
+            supplier_link={"supplier_data_id":link[0],"basis":link[1],"kind":link[2],"hybrid_blocked":link[3],"missing_reason":link[4]} if link else None
+            output.append({"id":lid,"line_ref":row[1],"item_name":row[2],"quantity":row[3],"unit":row[4],"amount":row[5],"currency":row[6],"status":row[7],"selected_factor_id":row[8],"form_text":row[9],"naics_code":row[10],"candidates":folded,"calculation":calc,"findings":findings,"supplier_link":supplier_link})
         output_state=confirm.check_confirmation(conn,batch_id)
         return {"confirmed":output_state["confirmed"],"lines":output}
     return _call(query)
@@ -172,6 +195,8 @@ def search_naics(q: str):
 def supplier_input(line_id: int, body: SupplierBody): return _call(review.input_supplier,line_id,body.kind,body.payload)
 @router.post("/lines/{line_id}/review")
 def mark_reviewed(line_id: int, body: UserBody): return _call(review.mark_reviewed,line_id,body.user)
+@router.post("/lines/review-bulk")
+def mark_reviewed_bulk(body: ReviewBulkBody): return _call(review.mark_reviewed_bulk,body.line_ids,body.user)
 @router.post("/lines/{line_id}/ack")
 def acknowledge(line_id: int, body: AckBody): return _call(review.ack_finding,line_id,body.rule_id,body.reason,body.user)
 @router.get("/batches/{batch_id}/blockers")
