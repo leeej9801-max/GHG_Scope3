@@ -16,7 +16,7 @@ function PriorityKey() {
   return (
     <div className="pkey">
       <div className="pkey-head">클수록 먼저 요청 <span>(배출량이 아닙니다)</span></div>
-      <div className="pkey-eq"><b>추정 배출량</b><i>×</i><b>불확실도</b><i>=</i><b className="on">요청 우선도</b></div>
+      <div className="pkey-eq"><b>추정 배출량</b><i>×</i><b>1.0 ~ 0</b><i>=</i><b className="on">요청 우선도</b></div>
       {PRIORITY_ROWS.map(([label, level, weight]) => (
         <div key={label} className="pkey-row">
           <span className="lv" aria-hidden="true">{[1, 2, 3, 4].map((n) => <i key={n} className={n <= level ? 'f' : ''} />)}</span>
