@@ -101,23 +101,23 @@ function ReviewBody({ batch }) {
     <>
       <Toolbar title="검토" sub={`구매한 원자재·서비스 · ${batch.report_year}년`}>
         <button type="button" className="btn" onClick={() => setExporting((v) => !v)} aria-haspopup="dialog"><Icon name="download" />내보내기<Icon name="chevD" size={14} /></button>
-        <button type="button" className="btn" onClick={() => setConfirm(true)}><Icon name="lock" />확정</button>
+        <button type="button" className="btn lg pri" style={{ padding: '0 28px', fontSize: 15 }} onClick={() => setConfirm(true)}><Icon name="lock" size={18} />확정</button>
       </Toolbar>
       <div className="body" style={{ gap: 0 }}>
         <ErrorNotice error={error} />
         <div className="row" style={{ gap: 32, margin: '0 0 16px', alignItems: 'flex-end' }}>
           <div style={{ whiteSpace: 'nowrap' }}><div className="sm muted">총 배출량</div><div><span className="big">{tonnes(share.total)}</span> <span className="muted">t CO2e</span></div></div>
-          <div style={{ paddingBottom: 6 }}>
-            <div className="bar">{METHOD_ORDER.map((m) => <i key={m} style={{ width: `${share.total ? (share.kg[m] / share.total) * 100 : 0}%`, background: METHODS[m].color }} />)}</div>
-            <div className="lg" style={{ marginTop: 8 }}>{METHOD_ORDER.map((m) => <span key={m}><i style={{ background: METHODS[m].color }} />{METHODS[m].long} {share.total ? Math.round((share.kg[m] / share.total) * 100) : 0}%</span>)}</div>
+          <div className="barwrap" tabIndex={0} aria-label="계산 방법별 배출량 구성">
+            {spendShare > 0 && (
+              <div className="tip" role="tooltip">
+                <b>구매액 추정이 총량의 {Math.round(spendShare * 100)}%입니다.</b>{' '}
+                협력사 {num(spendSuppliers)}곳 자료를 받으면 이 몫이 줄어듭니다.{' '}
+                <Link to="/suppliers" className="link">요청 순서 보기<Icon name="arrow" size={12} /></Link>
+              </div>
+            )}
+            <div className="bar big">{METHOD_ORDER.map((m) => <i key={m} style={{ width: `${share.total ? (share.kg[m] / share.total) * 100 : 0}%`, background: METHODS[m].color }} />)}</div>
+            <div className="lg" style={{ marginTop: 8, justifyContent: 'space-between' }}>{METHOD_ORDER.map((m) => <span key={m}><i style={{ background: METHODS[m].color }} />{METHODS[m].long} {share.total ? Math.round((share.kg[m] / share.total) * 100) : 0}%</span>)}</div>
           </div>
-          {spendShare > 0 && (
-            <div style={{ marginLeft: 'auto', maxWidth: 340, paddingBottom: 6 }} className="sm muted">
-              <b style={{ color: 'var(--text)' }}>구매액 추정이 총량의 {Math.round(spendShare * 100)}%입니다.</b>{' '}
-              협력사 {num(spendSuppliers)}곳 자료를 받으면 이 몫이 줄어듭니다.{' '}
-              <Link to="/suppliers" className="link">요청 순서 보기<Icon name="arrow" size={12} /></Link>
-            </div>
-          )}
         </div>
         <Panel grow tall
           footer={<>
