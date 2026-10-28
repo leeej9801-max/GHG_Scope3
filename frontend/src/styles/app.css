@@ -85,7 +85,7 @@ tbody tr.click{cursor:pointer}tbody tr.click:hover td{background:var(--sunken)}t
 .pb{flex:1;min-height:0;padding:16px;display:flex;flex-direction:column;gap:12px}
 .pf{height:44px;flex:none;margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 16px;border-top:1px solid var(--border);font-size:13px;color:var(--muted);background:var(--surface)}
 .panel table{margin:0}.panel th:first-child,.panel td:first-child{padding-left:16px}.panel th:last-child,.panel td:last-child{padding-right:16px}
-.panel th{background:#FAFBFC}
+.panel th{background:var(--sunken)}
 .cols{display:grid;gap:16px;min-height:0}
 .stack{display:flex;flex-direction:column;gap:16px;min-height:0}
 .chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;background:var(--surface)}
@@ -130,3 +130,7 @@ a{color:inherit}
 .barwrap:hover .bar,.barwrap:focus .bar{box-shadow:0 0 0 2px var(--primary-soft)}
 table.fx{table-layout:fixed}
 table.fx td,table.fx th{overflow:hidden;text-overflow:ellipsis}
+.hint{position:relative;display:inline-flex;vertical-align:middle;margin-left:4px;color:var(--subtle);cursor:help;outline:0}
+.hint:hover,.hint:focus{color:var(--primary)}
+.hint-tip{display:none;position:absolute;top:100%;right:-8px;margin-top:6px;width:300px;padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 16px rgba(17,24,39,.12);font-size:13px;line-height:18px;font-weight:400;color:var(--muted);text-align:left;white-space:normal;z-index:60}
+.hint:hover .hint-tip,.hint:focus .hint-tip{display:block}

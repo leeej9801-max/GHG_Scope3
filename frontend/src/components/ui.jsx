@@ -121,6 +121,16 @@ export function Panel({ title, meta, actions, children, footer, grow, tall }) {
   )
 }
 
+// 머리글 옆 (i) 아이콘. 마우스를 올리면 설명이 뜬다
+export function Hint({ children }) {
+  return (
+    <span className="hint" tabIndex={0} aria-label="설명 보기">
+      <Icon name="info" size={14} />
+      <span className="hint-tip" role="tooltip">{children}</span>
+    </span>
+  )
+}
+
 export function Empty({ title, children }) {
   return (
     <div className="empty">

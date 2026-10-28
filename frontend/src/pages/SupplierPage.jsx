@@ -4,9 +4,9 @@ import api from '@/api/client'
 import LinkRowsModal from '@/components/LinkRowsModal'
 import { Toolbar } from '@/components/Shell'
 import SupplierUploadModal from '@/components/SupplierUploadModal'
-import { Empty, ErrorNotice, Icon, Panel, Seg, Tag } from '@/components/ui'
+import { Empty, ErrorNotice, Hint, Icon, Modal, Notice, Panel, Seg, Tag } from '@/components/ui'
 import { useApp } from '@/lib/useApp'
-import { num, saveBlob } from '@/lib/format'
+import { asLines, num, saveBlob } from '@/lib/format'
 
 const dateOnly = (iso) => String(iso ?? '').slice(0, 10)
 
@@ -29,6 +29,9 @@ function SupplierBody({ batch }) {
   const [linking, setLinking] = useState(null)
   const [reasonFor, setReasonFor] = useState(null)
   const [reasonText, setReasonText] = useState('')
+  const [lines, setLines] = useState([])
+  const [bulk, setBulk] = useState(false)
+  const [busy, setBusy] = useState(false)
 
   const year = batch.report_year
   const batchId = batch.id
@@ -42,7 +45,8 @@ function SupplierBody({ batch }) {
       api.get(`/batches/${batchId}/suppliers-without-data`),
     ]).then(([d, u, m]) => { if (!off) { setData(d.data); setUnlinked(u.data); setMissing(m.data); setError(null) } })
       .catch((e) => { if (!off) setError(e) })
-    // 우선순위 점수는 협력사 요청용 꾸러미에서 읽는다. 못 읽어도 화면은 쓸 수 있다
+    api.get(`/batches/${batchId}/lines`).then((r) => { if (!off) setLines(asLines(r.data)) }).catch(() => {})
+    // 요청 우선도는 협력사 요청용 꾸러미에서 읽는다. 못 읽어도 화면은 쓸 수 있다
     api.get(`/batches/${batchId}/export`, { params: { package: 'next', format: 'json' } })
       .then((r) => {
         const sheet = Object.values(r.data).find((rows) => Array.isArray(rows) && rows.some((x) => x['공급사'] != null)) ?? []
@@ -65,6 +69,19 @@ function SupplierBody({ batch }) {
     // 구매액 큰 순은 서버가 이미 금액 순으로 준 순서(첫 등장 순)를 쓴다
     return order === 'tool' && Object.keys(scores).length ? [...list].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)) : list
   }, [missing, scores, order])
+
+  // 미제출 사유를 적은 협력사의 검토 대기 행. 형태·업종이 남은 행은 서버가 건너뛴다
+  const reasoned = useMemo(() => new Set(suppliers.filter((s) => s.missing_reason).map((s) => s.supplier_id)), [suppliers])
+  const targets = useMemo(() => lines.filter((l) => l.status === 'needs_review' && reasoned.has(l.supplier)), [lines, reasoned])
+  const bulkReview = async () => {
+    if (!user.trim()) { notify('왼쪽 아래에 담당자 이름을 입력하세요'); return }
+    setBusy(true)
+    try {
+      const { data: r } = await api.post('/lines/review-bulk', { line_ids: targets.map((l) => l.id), user: user.trim() })
+      notify(`${r.reviewed.length}행을 검토 완료로 표시했습니다${r.skipped.length ? ` · ${r.skipped.length}행은 건너뜀` : ''}`)
+      setBulk(false); reload(); refresh()
+    } catch (e) { setError(e); setBulk(false) } finally { setBusy(false) }
+  }
 
   const linkedRows = data.reduce((n, d) => n + (d.linked_lines ?? 0), 0)
   const unlinkedRows = unlinked.map((u) => ({ ...u, file: fileOf[u.id] ?? '—', supplier_id: u.supplier_id }))
@@ -110,12 +127,18 @@ function SupplierBody({ batch }) {
             )}
           </Panel>
           <Panel title="자료 없는 협력사 · 데이터 요청 우선" grow actions={<Seg small value={order} onChange={setOrder} items={[{ key: 'tool', label: '이 도구 순서' }, { key: 'spend', label: '구매액 큰 순' }]} />}
-            footer={<span>협력사 자료로 계산되는 행이 없는 곳입니다</span>}>
+            footer={<>
+              <span>협력사 자료로 계산되는 행이 없는 곳입니다</span>
+              <button type="button" className={`btn sm ${targets.length ? 'pri' : 'off'}`} disabled={!targets.length} onClick={() => setBulk(true)}
+                title="미제출 사유를 적은 협력사의 검토 대기 행을 한 번에 검토 완료로 표시합니다">
+                <Icon name="check" size={14} />사유 적은 협력사 {targets.length}행 검토 완료
+              </button>
+            </>}>
             {suppliers.length === 0 ? <Empty title="모든 협력사의 자료가 쓰이고 있습니다" /> : (
               <div className="scroll" style={{ position: 'relative' }}><table className="fx">
-                <colgroup><col style={{ width: '9%' }} /><col style={{ width: '16%' }} /><col style={{ width: '28%' }} /><col style={{ width: '17%' }} /><col style={{ width: '30%' }} /></colgroup>
+                <colgroup><col style={{ width: '9%' }} /><col style={{ width: '14%' }} /><col style={{ width: '26%' }} /><col style={{ width: '21%' }} /><col style={{ width: '30%' }} /></colgroup>
                 <thead><tr><th className="num">순위</th><th>협력사</th><th>상태</th>
-                  <th className="num hl">{order === 'tool' ? '우선순위 점수' : '구매액'}</th><th className="num">미제출 사유</th></tr></thead>
+                  <th className="num hl" style={{ overflow: 'visible' }}>{order === 'tool' ? <>요청 우선도<Hint>배출량이 아니라 <b>먼저 자료를 받을 순서를 정하는 상대 점수</b>입니다. 이 협력사 행의 추정 배출량에 정확도가 낮은 정도를 곱해 더했습니다. 구매액 추정 1.0 → 평균 계수 0.5 → 회사 자료 0.2 → 협력사 실측 0, 가스·특수 소재는 2배로 가정했습니다. 클수록 먼저 요청하세요.</Hint></> : '구매액'}</th><th className="num">미제출 사유</th></tr></thead>
                 <tbody>{suppliers.map((s, i) => (
                   <tr key={s.supplier_id}>
                     <td className="num muted">{i + 1}</td><td>{s.supplier_id}</td>
@@ -145,6 +168,21 @@ function SupplierBody({ batch }) {
           </Panel>
         </div>
       </div>
+      {bulk && (
+        <Modal title="사유 적은 협력사 행을 검토 완료로 표시" sub={`${num(reasoned.size)}개 협력사 · 검토 대기 ${num(targets.length)}행`} onClose={() => setBulk(false)}
+          footer={<>
+            <button type="button" className="btn ghost lg" onClick={() => setBulk(false)}>취소</button>
+            <button type="button" className={`btn lg ${busy ? 'off' : 'pri'}`} disabled={busy} onClick={bulkReview}><Icon name="check" />{busy ? '표시하는 중…' : '검토 완료로 표시'}</button>
+          </>}>
+          <Notice>
+            협력사가 자료를 못 낸 이유를 적었고, 현재 계산(평균 계수·구매액 추정)을 그대로 받아들이는 행만 표시하세요.
+            형태·업종을 아직 고르지 않은 행은 건너뜁니다.
+          </Notice>
+          <table className="fx"><colgroup><col style={{ width: '30%' }} /><col style={{ width: '70%' }} /></colgroup>
+            <thead><tr><th>협력사</th><th>미제출 사유</th></tr></thead>
+            <tbody>{suppliers.filter((s) => s.missing_reason).map((s) => <tr key={s.supplier_id}><td>{s.supplier_id}</td><td className="ell" style={{ maxWidth: 'none' }}>{s.missing_reason}</td></tr>)}</tbody></table>
+        </Modal>
+      )}
       {upload && <SupplierUploadModal reportYear={year} onDone={() => { refresh(); reload() }} close={() => setUpload(false)} />}
       {linking && <LinkRowsModal item={linking} batchId={batchId} user={user} close={() => setLinking(null)}
         onDone={(n) => { setLinking(null); notify(`${n}행에 연결했습니다. 다시 계산했습니다`); refresh() }} />}

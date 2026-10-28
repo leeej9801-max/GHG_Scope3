@@ -100,13 +100,10 @@ function ReviewBody({ batch }) {
 
   return (
     <>
-      <Toolbar title="검토" sub={`구매한 원자재·서비스 · ${batch.report_year}년`}>
-        <button type="button" className="btn lg" style={{ padding: '0 20px', fontSize: 15 }} onClick={() => setExporting((v) => !v)} aria-haspopup="dialog"><Icon name="download" size={18} />내보내기<Icon name="chevD" size={14} /></button>
-        <button type="button" className="btn lg pri" style={{ padding: '0 28px', fontSize: 15 }} onClick={() => setConfirm(true)}><Icon name="lock" size={18} />확정</button>
-      </Toolbar>
+      <Toolbar title="검토" sub={`구매한 원자재·서비스 · ${batch.report_year}년`} />
       <div className="body" style={{ gap: 0 }}>
         <ErrorNotice error={error} />
-        <div className="row" style={{ gap: 32, margin: '8px 0 16px', alignItems: 'flex-end' }}>
+        <div className="row" style={{ gap: 32, margin: '0 0 16px', alignItems: 'center' }}>
           <div style={{ whiteSpace: 'nowrap' }}><div className="sm muted">총 배출량</div><div><span className="big">{tonnes(share.total)}</span> <span className="muted">t CO2e</span></div></div>
           <div className="barwrap" tabIndex={0} aria-label="계산 방법별 배출량 구성"
             onMouseMove={(e) => {
@@ -124,6 +121,10 @@ function ReviewBody({ batch }) {
             )}
             <div className="bar big">{METHOD_ORDER.map((m) => <i key={m} style={{ width: `${share.total ? (share.kg[m] / share.total) * 100 : 0}%`, background: METHODS[m].color }} />)}</div>
             <div className="lg" style={{ marginTop: 8, gap: 24 }}>{METHOD_ORDER.map((m) => <span key={m}><i style={{ background: METHODS[m].color }} />{METHODS[m].long} {share.total ? Math.round((share.kg[m] / share.total) * 100) : 0}%</span>)}</div>
+          </div>
+          <div className="row" style={{ flex: 'none' }}>
+            <button type="button" className="btn lg" style={{ padding: '0 20px', fontSize: 15 }} onClick={() => setExporting((v) => !v)} aria-haspopup="dialog"><Icon name="download" size={18} />내보내기<Icon name="chevD" size={14} /></button>
+            <button type="button" className="btn lg pri" style={{ padding: '0 28px', fontSize: 15 }} onClick={() => setConfirm(true)}><Icon name="lock" size={18} />확정</button>
           </div>
         </div>
         <Panel grow tall
@@ -157,13 +158,13 @@ function ReviewBody({ batch }) {
           ) : (
             <div className="scroll">
               <table className="rv">
-                <colgroup>{(warnOnly ? [4, 4, 18, 10, 11, 15, 12, 12, 14] : [4, 4, 22, 12, 13, 18, 14, 13]).map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
+                <colgroup>{(warnOnly ? [4, 4, 18, 10, 11, 14, 11, 14, 14] : [4, 4, 19, 11, 12, 19, 12, 15, 4]).map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
                 <thead><tr>
                   <th><Cb on={allOn} onClick={toggleAll} label="전체 선택" /></th>
                   <th className="num">#</th><th>품목명</th><th>협력사</th>
                   <th className="num">금액</th><th>계산 방법</th>
-                  <th className="num">배출량 (t CO2e)</th><th>상태</th>
-                  {warnOnly && <th>경고</th>}
+                  <th className="num" style={{ paddingRight: 24 }}>배출량 (t CO2e)</th><th style={{ textAlign: 'center' }}>상태</th>
+                  {warnOnly ? <th>경고</th> : <th />}
                 </tr></thead>
                 <tbody>
                   {rows.map((l, i) => {
@@ -176,9 +177,9 @@ function ReviewBody({ batch }) {
                         <td>{l.supplier ?? '—'}</td>
                         <td className="num">{num(l.amount)}{l.currency && l.currency !== 'KRW' ? <span className="subtle"> {l.currency}</span> : null}</td>
                         <td>{m ? <><Level level={m.level} />{m.label}</> : <span className="subtle">계산 전</span>}</td>
-                        <td className="num">{c ? tonnes(c.kgco2e) : <span className="subtle">{l.status === 'needs_form' ? '형태 고른 뒤' : l.status === 'needs_naics' ? '업종 고른 뒤' : '—'}</span>}</td>
-                        <td>{st && <Tag tone={st.tone}>{l.status === 'reviewed' && <Icon name="check" size={12} />}{st.label}</Tag>}</td>
-                        {warnOnly && <td className="ell"><span className="warn">{term(RULES, l.findings?.[0]?.rule_id) || '—'}</span></td>}
+                        <td className="num" style={{ paddingRight: 24 }}>{c ? tonnes(c.kgco2e) : <span className="subtle">{l.status === 'needs_form' ? '형태 고른 뒤' : l.status === 'needs_naics' ? '업종 고른 뒤' : '—'}</span>}</td>
+                        <td style={{ textAlign: 'center' }}>{st && <Tag tone={st.tone}>{l.status === 'reviewed' && <Icon name="check" size={12} />}{st.label}</Tag>}</td>
+                        {warnOnly ? <td className="ell"><span className="warn">{term(RULES, l.findings?.[0]?.rule_id) || '—'}</span></td> : <td />}
                       </tr>
                     )
                   })}
