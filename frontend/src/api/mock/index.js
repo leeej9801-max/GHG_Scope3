@@ -1,408 +1,204 @@
-// Mock adapter follows the LCI-Match response shape from commit aa77e7a.
+// 예시 데이터 어댑터 (VITE_API_MOCK=1). 응답 모양은 backend/app/api 의 실제 라우트를 따른다
 import { AxiosError } from 'axios'
 import initialBatches from './data/batches.json'
 import evaluationReport from './data/eval_report_sample.json'
 
 let batches = structuredClone(initialBatches)
-const sampleLines = [
-  {
-    id: 42,
-    line_ref: '0042',
-    item_name: '알루미늄 소재 (규격 미기재)',
-    supplier: 'S-014',
-    quantity: 1200,
-    unit: 'kg',
-    status: 'needs_form',
-    candidates: [{
-      factor_id: 1,
-      name: '알루미늄 (형태 31개)',
-      source: 'keiti_2021',
-      unit: 'kg',
-      kgco2e: 0.0365,
-      needs_form: true,
-      price_range: [0.0365, 40.6],
-      variants: [
-        { factor_id: 11, factor_name: '알루미늄 판' },
-        { factor_id: 12, factor_name: '알루미늄 주괴' },
-        { factor_id: 13, factor_name: '알루미늄 박' },
-      ],
-    }],
-    findings: [],
-    calculation: null,
-  },
-  {
-    id: 108,
-    line_ref: '0108',
-    item_name: 'C2F6 가스 47L',
-    supplier: 'S-031',
-    quantity: 12,
-    unit: '병',
-    status: 'needs_naics',
-    candidates: [],
-    findings: [],
-    calculation: null,
-  },
-  {
-    id: 215,
-    line_ref: '0215',
-    item_name: '고순도 질소가스 N2 99.999%',
-    supplier: 'S-007',
-    quantity: 3400,
-    unit: 'kg',
-    status: 'needs_review',
-    candidates: [{
-      factor_id: 2,
-      name: '질소',
-      source: 'keiti_2021',
-      unit: 'kg',
-      kgco2e: 0.1517,
-    }],
-    findings: [{
-      rule_id: 'Q03_duplicate_line',
-      severity: 'error',
-      message: '중복 행 의심: 0214와 품목·수량·공급사가 같음',
-    }],
-    calculation: {
-      method: 'average_data',
-      kgco2e: 515.78,
-      assumptions: {
-        formula: '3,400 kg × 0.1517 kgCO2e/kg',
-        factor_source: 'keiti_2021',
-      },
-    },
-  },
-  {
-    id: 301,
-    line_ref: '0301',
-    item_name: '산소 O2 산업용',
-    supplier: 'S-007',
-    quantity: 900,
-    unit: 'kg',
-    status: 'reviewed',
-    candidates: [{
-      factor_id: 3,
-      name: '산소',
-      source: 'keiti_2021',
-      unit: 'kg',
-      kgco2e: 0.126,
-    }],
-    findings: [],
-    calculation: {
-      method: 'average_data',
-      kgco2e: 113.4,
-      assumptions: { formula: '900 kg × 0.126 kgCO2e/kg' },
-    },
-  },
-  {
-    id: 330,
-    line_ref: '0330',
-    item_name: '수소가스',
-    supplier: 'S-019',
-    quantity: 50,
-    unit: 'kg',
-    status: 'needs_review',
-    candidates: [{
-      factor_id: 4,
-      name: '수소',
-      source: 'keiti_2021',
-      unit: 'kg',
-      kgco2e: 0.709,
-    }],
-    findings: [{
-      rule_id: 'Q05_unit_mass_swap',
-      severity: 'warning',
-      message: '수량 단위와 계수 기준 단위를 확인하세요.',
-    }],
-    calculation: {
-      method: 'average_data',
-      kgco2e: 35.45,
-      assumptions: { formula: '50 kg × 0.709 kgCO2e/kg' },
-    },
-  },
-  {
-    id: 411,
-    line_ref: '0411',
-    item_name: '니켈 원재료',
-    supplier: 'S-023',
-    quantity: 20,
-    unit: 'kg',
-    status: 'reviewed',
-    candidates: [{
-      factor_id: 5,
-      name: '니켈',
-      source: 'keiti_2021',
-      unit: 'kg',
-      kgco2e: 27.8361,
-    }],
-    findings: [],
-    calculation: {
-      method: 'average_data',
-      kgco2e: 556.722,
-      assumptions: { formula: '20 kg × 27.8361 kgCO2e/kg' },
-    },
-  },
-  {
-    id: 509,
-    line_ref: '0509',
-    item_name: '폐기 구매품',
-    supplier: 'S-044',
-    quantity: 1,
-    unit: '건',
-    status: 'excluded_error',
-    candidates: [],
-    findings: [{
-      rule_id: 'Q01_missing_quantity',
-      severity: 'error',
-      message: '필수 수량 정보가 없어 제외된 행입니다.',
-    }],
-    calculation: null,
-  },
+const calc = (method, kgco2e, formula, extra = {}) => ({ method, kgco2e, assumptions: { formula, complete: true, missing: [], ...extra } })
+const cand = (factor_id, name, kgco2e, unit = 'kg') => ({ factor_id, name, source: 'keiti_2021', unit, kgco2e })
+const mk = (id, item_name, supplier, quantity, unit, amount, status, extra = {}) => ({
+  id, line_ref: String(id).padStart(4, '0'), item_name, supplier, quantity, unit, amount, currency: 'KRW', status,
+  candidates: [], findings: [], calculation: null, supplier_link: null, ...extra,
+})
+
+const sampleLines = () => [
+  mk(1, '실리콘 웨이퍼 300mm', 'S-001', 1200, '장', 612000000, 'reviewed', { calculation: calc('supplier_specific', 1284600, '1,200 장 × 1,070.5 kgCO2e/장'), supplier_link: { supplier_data_id: 1, basis: 'part_no', kind: 'product', hybrid_blocked: null, missing_reason: null } }),
+  mk(2, '텅스텐 육불화물(WF6)', 'S-002', 840, 'kg', 178400000, 'reviewed', { calculation: calc('hybrid', 402100, '공급사 Scope 1·2 120,000 + 투입 소재 282,100 = 402,100 kgCO2e', { complete: false, missing: ['기타 상류'] }), supplier_link: { supplier_data_id: 2, basis: 'company', kind: 'company', hybrid_blocked: null, missing_reason: null } }),
+  mk(3, '질소 가스 (액화)', 'S-003', 96000, 'Nm³', 121600000, 'needs_review', { candidates: [cand(2, '질소', 0.1517)], calculation: calc('average_data', 688000, '96,000 Nm³ × 7.17 kgCO2e/Nm³') }),
+  mk(4, '포토레지스트 KrF', 'S-004', 1150, 'L', 210200000, 'needs_review', { calculation: calc('spend_based', 951300, '210,200,000원 → USD 환산 × 업종 계수'), supplier_link: { supplier_data_id: 3, basis: 'company', kind: 'company', hybrid_blocked: ['투입 소재 자료 없음'], missing_reason: null } }),
+  mk(5, '구리 도금액', 'S-004', 2600, 'L', 88400000, 'needs_review', { calculation: calc('spend_based', 215700, '88,400,000원 → USD 환산 × 업종 계수') }),
+  mk(6, '연마 슬러리 (CMP)', 'S-005', 3400, 'L', 96300000, 'needs_review', { candidates: [cand(6, '슬러리', 0.052, 'L')], calculation: calc('average_data', 176400, '3,400 L × 51.9 kgCO2e/L') }),
+  mk(7, '고순도 알루미늄 타깃', 'S-006', 1240, 'kg', 64700000, 'needs_form', {
+    candidates: [{ ...cand(1, '알루미늄 (형태 29개)', 0.0365), needs_form: true, price_range: [8.2, 16.5], variants: [
+      { factor_id: 11, factor_name: '판' }, { factor_id: 12, factor_name: '주괴' }, { factor_id: 13, factor_name: '박' }, { factor_id: 14, factor_name: '스퍼터링 타깃' }, { factor_id: 15, factor_name: '선재' }] }],
+  }),
+  mk(8, '석영 링', 'S-007', 60, '개', 27000000, 'reviewed', { calculation: calc('supplier_specific', 22900, '60 개 × 381.7 kgCO2e/개') }),
+  mk(9, '이소프로필알코올', 'S-002', 9200, 'L', 22800000, 'needs_review', { candidates: [cand(9, '이소프로필알코올', 0.0067, 'L')], calculation: calc('average_data', 61200, '9,200 L × 6.65 kgCO2e/L') }),
+  mk(10, '네온 가스', 'S-003', 1800, 'Nm³', 16500000, 'needs_review', { calculation: calc('spend_based', 48500, '16,500,000원 → USD 환산 × 업종 계수') }),
+  mk(11, '황산 (EL급)', 'S-008', 18500, 'L', 42100000, 'needs_review', {
+    candidates: [cand(11, '황산', 0.14)], calculation: calc('average_data', 93800, '18,500 L × 1.84 × 0.14 kgCO2e'),
+    findings: [{ rule_id: 'Q07_unit_dimension', severity: 'warning', message: '구매 단위는 L, 계수 단위는 kg입니다. 밀도 1.84 kg/L로 환산했습니다.' },
+      { rule_id: 'Q05_unit_price_outlier', severity: 'error', message: '같은 품목 평균 단가보다 6.2배 높습니다.' }],
+  }),
+  mk(12, '폴리이미드 필름', 'S-006', 154, 'm²', 15400000, 'needs_naics'),
+  mk(13, '폐기 구매품', 'S-009', 1, '건', 3000000, 'excluded_error', { findings: [{ rule_id: 'Q01_missing_quantity', severity: 'error', message: '필수 수량 정보가 없어 계산에서 제외되었습니다.' }] }),
 ]
 
-const linesByBatch = new Map([[1, sampleLines]])
+let linesByBatch = new Map([[1, sampleLines()]])
 let confirmation = null
+let supplierData = [
+  { id: 1, supplier_id: 'S-001', supplier_name: '누리웨이퍼', kind: 'product', part_no: 'NW-300P', item_name: '실리콘 웨이퍼 300mm', data_year: 2024, source_file: '누리웨이퍼_제품별.xlsx', uploaded_at: '2025-09-12T00:00:00Z', linked_lines: 1 },
+  { id: 2, supplier_id: 'S-002', supplier_name: '한결케미칼', kind: 'company', part_no: null, item_name: null, data_year: 2024, source_file: '한결케미칼_회사자료.csv', uploaded_at: '2025-08-30T00:00:00Z', linked_lines: 1 },
+  { id: 3, supplier_id: 'S-004', supplier_name: '청람화학', kind: 'company', part_no: null, item_name: null, data_year: 2024, source_file: '청람화학_회사자료.xlsx', uploaded_at: '2025-10-20T00:00:00Z', linked_lines: 1 },
+  { id: 4, supplier_id: 'S-008', supplier_name: '이음산업', kind: 'product', part_no: null, item_name: '황산 96%', data_year: 2024, source_file: '이음산업_설문응답.xlsx', uploaded_at: '2025-10-02T00:00:00Z', linked_lines: 0 },
+]
+const missingReasons = { 'S-005': '소재 계수 미산정' }
+
+const ok = (data) => [200, data]
+const fail = (status, detail) => [status, { detail }]
+const lines = (id) => linesByBatch.get(Number(id)) || []
+const findLine = (id) => [...linesByBatch.values()].flat().find((l) => l.id === Number(id))
+
 const handlers = [
-  ['get', /^\/batches$/, listBatches],
+  ['get', /^\/batches$/, () => { syncBatches(); return ok(batches) }],
   ['post', /^\/batches\/upload$/, uploadBatch],
-  ['post', /^\/batches\/(\d+)\/run$/, runBatch],
-  ['get', /^\/batches\/(\d+)\/lines$/, listLines],
+  ['post', /^\/batches\/(\d+)\/run$/, (_p, id) => ok({ batch_id: Number(id), confirmed: false })],
+  ['get', /^\/batches\/(\d+)\/lines$/, (p, id) => ok({ confirmed: Boolean(confirmation?.confirmed), lines: lines(id).filter((l) => !p.status || l.status === p.status) })],
   ['get', /^\/lines\/(\d+)\/form-options$/, formOptions],
   ['post', /^\/lines\/(\d+)\/form$/, chooseForm],
-  ['get', /^\/naics\/search$/, searchNaics],
+  ['get', /^\/naics\/search$/, (p) => ok([['334413', '반도체 및 관련 장치 제조업'], ['325180', '기초 화학물질 제조업']].filter(([c, t]) => !p.q || c.includes(p.q) || t.includes(p.q)).map(([naics_code, title]) => ({ naics_code, title })))],
   ['post', /^\/lines\/(\d+)\/naics$/, chooseNaics],
-  ['post', /^\/lines\/(\d+)\/supplier-input$/, saveSupplier],
+  ['post', /^\/lines\/review-bulk$/, reviewBulk],
   ['post', /^\/lines\/(\d+)\/review$/, markReviewed],
   ['post', /^\/lines\/(\d+)\/ack$/, acknowledge],
-  ['get', /^\/batches\/(\d+)\/blockers$/, getBlockers],
+  ['get', /^\/batches\/(\d+)\/blockers$/, blockers],
   ['post', /^\/batches\/(\d+)\/confirm$/, confirmBatch],
-  ['get', /^\/batches\/(\d+)\/confirmation$/, getConfirmation],
-  ['get', /^\/eval\/runs$/, listRuns],
-  ['get', /^\/eval\/runs\/(\d+)$/, getRun],
+  ['get', /^\/batches\/(\d+)\/confirmation$/, () => ok(confirmation || { confirmed: false, changed_line_ids: [] })],
+  ['get', /^\/batches\/(\d+)\/export$/, (p) => ok(p.format === 'json' ? { 공급사: [{ 공급사: 'S-004', 점수: 951.3 }, { 공급사: 'S-003', 점수: 620.4 }, { 공급사: 'S-008', 점수: 93.8 }] } : new Blob(['예시 파일'], { type: 'application/octet-stream' }))],
+  ['get', /^\/supplier-data$/, () => ok(supplierData)],
+  ['get', /^\/supplier-data\/unlinked$/, unlinked],
+  ['get', /^\/supplier-data\/template$/, () => ok(new Blob(['예시 양식']))],
+  ['post', /^\/supplier-data\/upload$/, () => ok({ added: { product: 2, company: 1, material: 4, missing_reason: 0 }, errors: [{ sheet: '자료', row: 3, reason: 'product 자료의 pcf_unit가 빠짐' }], changed_line_ids: [4], batch_ids: [1] })],
+  ['post', /^\/supplier-data\/(\d+)\/link$/, linkData],
+  ['get', /^\/batches\/(\d+)\/suppliers-without-data$/, withoutData],
+  ['post', /^\/suppliers\/([^/]+)\/missing-reason$/, (_p, sid, body) => { missingReasons[sid] = body.reason; return ok(true) }],
+  ['get', /^\/eval\/runs$/, () => ok([sampleRun()])],
+  ['get', /^\/eval\/runs\/(\d+)$/, () => ok({ ...sampleRun(), report: evaluationReport })],
 ]
 
-async function listBatches() {
-  return [200, batches]
-}
-
-async function uploadBatch(_params, body, config) {
+function uploadBatch(_p, body, config) {
   const file = config?.data?.get?.('file')
-  const id = Math.max(0, ...batches.map((batch) => batch.id)) + 1
-  const copied = structuredClone(sampleLines).map((line, index) => ({
-    ...line,
-    id: id * 1000 + index + 1,
-  }))
+  const id = Math.max(0, ...batches.map((b) => b.id)) + 1
+  const copied = sampleLines().map((l, i) => ({ ...l, id: id * 1000 + i + 1 }))
   linesByBatch.set(id, copied)
-  const batch = makeBatch(id, file, config.data.get('report_year'))
-  batches = [batch, ...batches]
-  return [200, { batch_id: id, line_count: copied.length }]
+  batches = [{ id, category: 'cat1', report_year: Number(config.data.get('report_year')), source_name: file?.name || 'upload.csv',
+    created_at: new Date().toISOString(), line_count: copied.length, status_counts: counts(copied), confirmed: false }, ...batches]
+  return ok({ batch_id: id, line_count: copied.length })
 }
 
-function makeBatch(id, file, reportYear) {
-  return {
-    id,
-    category: 'cat1',
-    report_year: Number(reportYear),
-    source_name: file?.name || 'upload.csv',
-    created_at: new Date().toISOString(),
-    line_count: sampleLines.length,
-    status_counts: {},
-    confirmed: false,
+function counts(list) {
+  const c = { needs_form: 0, needs_naics: 0, needs_review: 0, reviewed: 0, excluded_error: 0 }
+  list.forEach((l) => { c[l.status] += 1 })
+  return c
+}
+function syncBatches() {
+  batches = batches.map((b) => ({ ...b, line_count: lines(b.id).length, status_counts: counts(lines(b.id)), confirmed: b.id === 1 ? Boolean(confirmation?.confirmed) : b.confirmed }))
+}
+
+function formOptions(_p, id) {
+  const c = findLine(id)?.candidates?.[0]
+  return c ? ok({ needs_form: true, options: c.variants, price_range: c.price_range }) : fail(400, '형태 후보를 찾을 수 없습니다.')
+}
+function chooseForm(_p, id, body) {
+  const l = findLine(id)
+  if (!l) return fail(404, '행을 찾을 수 없습니다.')
+  if (body.free_text) { l.status = 'needs_naics'; l.candidates = [] } else {
+    l.status = 'needs_review'
+    l.calculation = calc('average_data', 18500, `${l.quantity} ${l.unit} × 14.9 kgCO2e/${l.unit}`)
   }
+  syncBatches()
+  return ok({ status: l.status })
 }
-
-async function runBatch(_params, id) {
-  return [200, { batch_id: Number(id), confirmed: false }]
+function chooseNaics(_p, id, body) {
+  const l = findLine(id)
+  if (!l) return fail(404, '행을 찾을 수 없습니다.')
+  l.status = 'needs_review'; l.naics_code = body.naics_code
+  l.calculation = calc('spend_based', 120000, `${l.amount.toLocaleString()}원 → USD 환산 × 업종 계수`)
+  syncBatches()
+  return ok({ status: l.status })
 }
-
-async function listLines(params, id) {
-  const lines = linesByBatch.get(Number(id)) || []
-  const result = lines.filter((line) => !params.status || line.status === params.status)
-  return [200, { confirmed: Boolean(confirmation?.confirmed), lines: result }]
+function setReviewed(l, user) {
+  if (['needs_form', 'needs_naics'].includes(l.status)) throw new Error(`${l.status} 상태를 먼저 해소해야 합니다`)
+  l.status = 'reviewed'; l.reviewed_by = user
 }
-
-async function formOptions(_params, id) {
-  const line = findLine(id)
-  const candidate = line?.candidates?.[0]
-  if (!candidate) return [400, { detail: '형태 후보를 찾을 수 없습니다.' }]
-  return [200, {
-    needs_form: true,
-    options: candidate.variants,
-    price_range: candidate.price_range,
-  }]
+function markReviewed(_p, id, body) {
+  const l = findLine(id)
+  if (!l) return fail(400, `구매 행을 찾을 수 없습니다: ${id}`)
+  try { setReviewed(l, body.user) } catch (e) { return fail(400, e.message) }
+  syncBatches()
+  return ok('reviewed')
 }
-
-async function chooseForm(_params, id, body) {
-  const line = findLine(id)
-  if (!line) return missingLine()
-  if (body.free_text) {
-    line.form_text = body.free_text
-    line.status = 'needs_naics'
-    line.candidates = []
-  } else {
-    line.selected_factor_id = body.factor_id
-    line.status = 'needs_review'
-  }
-  return [200, { status: line.status }]
+function reviewBulk(_p, body) {
+  const reviewed = [], skipped = []
+  body.line_ids.forEach((id) => {
+    const l = findLine(id)
+    try { if (!l) throw new Error(`구매 행을 찾을 수 없습니다: ${id}`); setReviewed(l, body.user); reviewed.push(id) } catch (e) { skipped.push({ line_id: id, reason: e.message }) }
+  })
+  syncBatches()
+  return ok({ reviewed, skipped })
 }
-
-async function searchNaics(params) {
-  const codes = ['334413', '325180']
-  const matches = codes.filter((code) => (
-    !params.q || code.includes(params.q) || '반도체 화학제품'.includes(params.q)
-  ))
-  const results = matches.map((naics_code, index) => ({
-    naics_code,
-    title: index ? '기초 화학물질 제조업' : '반도체 및 관련 장치 제조업',
-  }))
-  return [200, results]
+function acknowledge(_p, id, body) {
+  const l = findLine(id)
+  if (!l) return fail(404, '행을 찾을 수 없습니다.')
+  if (!body.reason?.trim()) return fail(400, '예외 승인 사유가 필요합니다.')
+  l.acknowledged = true
+  l.findings = l.findings.filter((f) => f.rule_id !== body.rule_id)
+  return ok(true)
 }
-
-async function chooseNaics(_params, id, body) {
-  const line = findLine(id)
-  if (!line) return missingLine()
-  line.naics_code = body.naics_code
-  line.status = 'needs_review'
-  return [200, { status: line.status }]
+function blockers(_p, id) {
+  const list = lines(id)
+  const c = counts(list)
+  return ok({ counts: c, unresolved_errors: list.filter((l) => !l.acknowledged).flatMap((l) => l.findings.filter((f) => f.severity === 'error').map((f) => ({ line_id: l.id, rule_id: f.rule_id }))) })
 }
-
-async function saveSupplier(_params, id, body) {
-  const line = findLine(id)
-  if (!line) return missingLine()
-  line.supplier_input = body
-  return [200, { saved: true }]
-}
-
-async function markReviewed(_params, id, body) {
-  const line = findLine(id)
-  if (!line || ['needs_form', 'needs_naics'].includes(line.status)) {
-    return [400, { detail: '형태·업종을 먼저 선택하세요.' }]
-  }
-  line.status = 'reviewed'
-  line.reviewed_by = body.user
-  return [200, { status: line.status }]
-}
-
-async function acknowledge(_params, id, body) {
-  const line = findLine(id)
-  if (!line) return missingLine()
-  if (!body.reason?.trim()) return [400, { detail: '예외 승인 사유가 필요합니다.' }]
-  line.acknowledged = { ...body }
-  line.findings = line.findings.filter((finding) => finding.rule_id !== body.rule_id)
-  return [200, { acknowledged: true }]
-}
-
-async function getBlockers(_params, id) {
-  const lines = linesByBatch.get(Number(id)) || []
-  const counts = Object.fromEntries(
-    ['needs_form', 'needs_naics', 'needs_review', 'excluded_error'].map((status) => [
-      status,
-      lines.filter((line) => line.status === status).length,
-    ]),
-  )
-  const unresolvedErrors = lines.flatMap((line) => unresolvedFindings(line))
-  return [200, { counts, unresolved_errors: unresolvedErrors }]
-}
-
-function unresolvedFindings(line) {
-  return line.findings
-    .filter((finding) => finding.severity === 'error' && !line.acknowledged)
-    .map((finding) => ({ line_id: line.id, rule_id: finding.rule_id }))
-}
-
-async function confirmBatch(_params, id, body) {
-  const lines = linesByBatch.get(Number(id)) || []
-  if (hasBlockers(lines)) return [409, { detail: '확정 차단 항목이 남아 있습니다.' }]
+function confirmBatch(_p, id, body) {
+  const b = blockers(null, id)[1]
+  if (Object.entries(b.counts).some(([k, n]) => k !== 'reviewed' && n > 0) || b.unresolved_errors.length) return fail(409, '확정 차단 항목이 남아 있습니다.')
   confirmation = { confirmed: true, user: body.user, changed_line_ids: [] }
-  batches = batches.map((batch) => (
-    batch.id === Number(id) ? { ...batch, confirmed: true } : batch
-  ))
-  return [200, { confirmed: true }]
+  syncBatches()
+  return ok({ confirmed: true })
 }
-
-function hasBlockers(lines) {
-  const unfinished = lines.some((line) => line.status !== 'reviewed')
-  const unresolved = lines.some((line) => line.findings.some(
-    (finding) => finding.severity === 'error' && !line.acknowledged,
-  ))
-  return unfinished || unresolved
+function unlinked() {
+  return ok(supplierData.filter((d) => d.linked_lines === 0).map((d) => ({ id: d.id, supplier_id: d.supplier_id, kind: d.kind, part_no: d.part_no, item_name: d.item_name,
+    reason: d.item_name ? `품목명 '${d.item_name}'이 구매 품목명과 다름` : '협력사 번호가 구매 내역에 없음' })))
 }
-
-async function getConfirmation() {
-  return [200, confirmation || { confirmed: false, changed_line_ids: [] }]
+function linkData(_p, id, body) {
+  const d = supplierData.find((x) => x.id === Number(id))
+  if (!d) return fail(400, '공급사 자료를 찾을 수 없습니다')
+  d.linked_lines += body.line_ids.length
+  body.line_ids.forEach((lid) => { const l = findLine(lid); if (l) l.supplier_link = { supplier_data_id: d.id, basis: 'manual', kind: d.kind, hybrid_blocked: null, missing_reason: null } })
+  return ok({ linked: body.line_ids })
 }
-
-async function listRuns() {
-  return [200, [sampleRun()]]
+function withoutData(_p, id) {
+  const bySupplier = new Map()
+  lines(id).forEach((l) => {
+    const link = l.supplier_link
+    if (link && (link.kind !== 'company' || !link.hybrid_blocked)) return
+    const g = bySupplier.get(l.supplier) ?? { supplier_id: l.supplier, status: link ? 'blocked' : 'none', blocked_reasons: [], line_count: 0, amount_sum: 0, currency: l.currency, missing_reason: missingReasons[l.supplier] ?? null }
+    g.line_count += 1; g.amount_sum += l.amount; g.blocked_reasons.push(...(link?.hybrid_blocked ?? []))
+    bySupplier.set(l.supplier, g)
+  })
+  return ok([...bySupplier.values()].map((g) => ({ ...g, blocked_reasons: [...new Set(g.blocked_reasons)], missing_reason: missingReasons[g.supplier_id] ?? null })).sort((a, b) => b.amount_sum - a.amount_sum))
 }
-
-async function getRun() {
-  return [200, { ...sampleRun(), report: evaluationReport }]
-}
-
 function sampleRun() {
-  return {
-    id: 1,
-    created_at: '2026-10-27',
-    label: '첫 평가',
-    seeds: [1, 2, 3],
-    b1_seeds: [1],
-    basis: '합성 데이터 기준',
-    summary: {},
-  }
-}
-
-function findLine(id) {
-  return [...linesByBatch.values()].flat().find((line) => line.id === Number(id))
-}
-
-function missingLine() {
-  return [404, { detail: '행을 찾을 수 없습니다.' }]
+  return { id: 1, created_at: '2026-10-27', label: '첫 평가', seeds: [1, 2, 3], b1_seeds: [1], basis: '합성 데이터 기준', summary: {} }
 }
 
 export default async function mockAdapter(config) {
   const method = config.method
   const path = config.url.split('?')[0]
-  await new Promise((resolve) => setTimeout(resolve, 200))
+  await new Promise((resolve) => setTimeout(resolve, 150))
   let status = 404
   let data = { detail: '예시 데이터에 없는 경로입니다.' }
-
-  for (const [handlerMethod, pattern, handler] of handlers) {
-    const found = method === handlerMethod && path.match(pattern)
+  for (const [m, pattern, handler] of handlers) {
+    const found = method === m && path.match(pattern)
     if (!found) continue
-    const body = parseBody(config.data)
     const args = found.slice(1).map(decodeURIComponent)
-    const result = await handler(config.params ?? {}, ...args, body, config)
-    ;[status, data] = result
+    const body = typeof config.data === 'string' ? JSON.parse(config.data) : config.data
+    ;[status, data] = await handler(config.params ?? {}, ...args, body, config)
     break
   }
-
-  const response = makeResponse(config, status, data)
-  if (status >= 400) throw mockError(config, response)
+  syncBatches()
+  const response = { data, status, statusText: String(status), headers: {}, config, request: {} }
+  if (status >= 400) throw new AxiosError(`Request failed with status code ${status}`, String(status), config, null, response)
   return response
-}
-
-function parseBody(data) {
-  if (typeof data !== 'string') return data
-  return JSON.parse(data)
-}
-
-function makeResponse(config, status, data) {
-  return {
-    data,
-    status,
-    statusText: String(status),
-    headers: {},
-    config,
-    request: {},
-  }
-}
-
-function mockError(config, response) {
-  return new AxiosError(
-    `Request failed with status code ${response.status}`,
-    String(response.status),
-    config,
-    null,
-    response,
-  )
 }

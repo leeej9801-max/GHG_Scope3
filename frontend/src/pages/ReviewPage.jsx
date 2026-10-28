@@ -1,123 +1,190 @@
-import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router'
-import MockNotice from '@/components/MockNotice'
-import LineModal from '@/components/LineModal'
-import { ErrorLine, Heading } from '@/components/PageChrome'
-import useBatchData from '@/lib/useBatchData'
-import { asLines, calcOf, kg } from '@/lib/format'
-import { labels, statuses } from '@/lib/status'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, Navigate } from 'react-router'
+import api from '@/api/client'
+import ConfirmModal from '@/components/ConfirmModal'
+import ExportMenu from '@/components/ExportMenu'
+import RowModal from '@/components/RowModal'
+import { Toolbar } from '@/components/Shell'
+import { Cb, Empty, ErrorNotice, Icon, Panel, Seg, Tag } from '@/components/ui'
+import { useApp } from '@/lib/useApp'
+import { asLines, calcOf, num, tonnes } from '@/lib/format'
+import { METHODS, METHOD_ORDER, STATUS, RULES, term } from '@/lib/terms'
+
+const PAGE = 50
+const FILTER_STATUS = { form: ['needs_form', 'needs_naics'], review: ['needs_review'], done: ['reviewed'], excluded: ['excluded_error'] }
+
+function Level({ level }) {
+  return <span className="lv" aria-hidden="true">{[1, 2, 3, 4].map((i) => <i key={i} className={i <= level ? 'f' : ''} />)}</span>
+}
 
 export default function ReviewPage() {
-  const { id } = useParams()
+  const { batch, loaded } = useApp()
+  if (loaded && !batch) return <Navigate to="/upload" replace />
+  if (!batch) return null
+  return <ReviewBody key={batch.id} batch={batch} />
+}
+
+function ReviewBody({ batch }) {
+  const { user, reload, notify } = useApp()
+  const [lines, setLines] = useState(null)
+  const [error, setError] = useState(null)
   const [filter, setFilter] = useState('all')
-  const [selected, setSelected] = useState(null)
-  const { data, batch, error, refresh } = useBatchData(id, 'review')
-  const lines = asLines(data)
-  const counts = useMemo(() => countLines(lines), [lines])
-  const filtered = filter === 'all' ? lines : lines.filter((line) => line.status === filter)
+  const [warnOnly, setWarnOnly] = useState(false)
+  const [method, setMethod] = useState('all')
+  const [q, setQ] = useState('')
+  const [page, setPage] = useState(0)
+  const [selected, setSelected] = useState(() => new Set())
+  const [open, setOpen] = useState(null) // 행 상세로 연 행의 목록 위치
+  const [confirm, setConfirm] = useState(false)
+  const [exporting, setExporting] = useState(false)
+
+  const batchId = batch.id
+  const [tick, setTick] = useState(0)
+  const refresh = useCallback(() => { setTick((t) => t + 1); reload() }, [reload])
+  useEffect(() => {
+    let off = false
+    api.get(`/batches/${batchId}/lines`)
+      .then((r) => { if (!off) { setLines(asLines(r.data)); setError(null) } })
+      .catch((e) => { if (!off) setError(e) })
+    return () => { off = true }
+  }, [batchId, tick])
+
+  const all = useMemo(() => lines ?? [], [lines])
+  const stat = useMemo(() => {
+    const byStatus = (list) => all.filter((l) => list.includes(l.status)).length
+    return { form: byStatus(FILTER_STATUS.form), review: byStatus(FILTER_STATUS.review), done: byStatus(FILTER_STATUS.done),
+      warn: all.filter((l) => (l.findings ?? []).length > 0).length }
+  }, [all])
+  const share = useMemo(() => {
+    const kg = Object.fromEntries(METHOD_ORDER.map((m) => [m, 0]))
+    let total = 0
+    all.forEach((l) => { const c = calcOf(l); if (c && kg[c.method] != null) { kg[c.method] += Number(c.kgco2e) || 0; total += Number(c.kgco2e) || 0 } })
+    return { kg, total }
+  }, [all])
+  const spendSuppliers = useMemo(() => new Set(all.filter((l) => calcOf(l)?.method === 'spend_based' && l.supplier).map((l) => l.supplier)).size, [all])
+
+  const view = useMemo(() => all.filter((l) => {
+    if (filter !== 'all' && !FILTER_STATUS[filter].includes(l.status)) return false
+    if (warnOnly && !(l.findings ?? []).length) return false
+    if (method !== 'all' && calcOf(l)?.method !== method) return false
+    if (q.trim() && !`${l.item_name} ${l.supplier ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())) return false
+    return true
+  }), [all, filter, warnOnly, method, q])
+  const pages = Math.max(1, Math.ceil(view.length / PAGE))
+  const pg = Math.min(page, pages - 1)
+  const rows = view.slice(pg * PAGE, pg * PAGE + PAGE)
+
+  const toggle = (id) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const allOn = rows.length > 0 && rows.every((l) => selected.has(l.id))
+  const toggleAll = () => setSelected((s) => { const n = new Set(s); rows.forEach((l) => (allOn ? n.delete(l.id) : n.add(l.id))); return n })
+
+  const bulkReview = async () => {
+    if (!user.trim()) { notify('왼쪽 아래에 담당자 이름을 입력하세요'); return }
+    try {
+      const { data } = await api.post('/lines/review-bulk', { line_ids: [...selected], user: user.trim() })
+      notify(`${data.reviewed.length}행을 검토 완료로 표시했습니다${data.skipped.length ? ` · ${data.skipped.length}행은 건너뜀(형태·업종 먼저)` : ''}`)
+      setSelected(new Set()); refresh()
+    } catch (e) { setError(e) }
+  }
+  const setFilterKey = (key) => { setFilter(key); setPage(0) }
+  const view_from_confirm = (key) => {
+    setConfirm(false)
+    if (key === 'warn') { setFilter('all'); setWarnOnly(true) } else { setWarnOnly(false); setFilter(key) }
+    setPage(0)
+  }
+
+  const spendShare = share.total ? share.kg.spend_based / share.total : 0
+  const segItems = [{ key: 'all', label: '전체', count: all.length }, { key: 'form', label: '확인 필요', count: stat.form },
+    { key: 'review', label: '검토 대기', count: stat.review }, { key: 'done', label: '검토 완료', count: stat.done }]
 
   return (
     <>
-      <Heading title="검토" batch={batch} confirmed={data?.confirmed}>
-        <ReviewLinks id={id} />
-      </Heading>
-      <MockNotice path={`/batches/${id}/lines`} />
-      <ErrorLine error={error} />
-      <StatusFilters filter={filter} setFilter={setFilter} counts={counts} total={lines.length} />
-      <ReviewTable lines={filtered} openLine={setSelected} />
-      {selected && (
-        <LineModal
-          line={selected}
-          batchId={id}
-          close={() => setSelected(null)}
-          refresh={refresh}
-        />
-      )}
+      <Toolbar title="검토" sub={`구매한 원자재·서비스 · ${batch.report_year}년`}>
+        <button type="button" className="btn" onClick={() => setExporting((v) => !v)} aria-haspopup="dialog"><Icon name="download" />내보내기<Icon name="chevD" size={14} /></button>
+        <button type="button" className="btn" onClick={() => setConfirm(true)}><Icon name="lock" />확정</button>
+      </Toolbar>
+      <div className="body" style={{ gap: 0 }}>
+        <ErrorNotice error={error} />
+        <div className="row" style={{ gap: 32, margin: '0 0 16px', alignItems: 'flex-end' }}>
+          <div style={{ whiteSpace: 'nowrap' }}><div className="sm muted">총 배출량</div><div><span className="big">{tonnes(share.total)}</span> <span className="muted">t CO2e</span></div></div>
+          <div style={{ paddingBottom: 6 }}>
+            <div className="bar">{METHOD_ORDER.map((m) => <i key={m} style={{ width: `${share.total ? (share.kg[m] / share.total) * 100 : 0}%`, background: METHODS[m].color }} />)}</div>
+            <div className="lg" style={{ marginTop: 8 }}>{METHOD_ORDER.map((m) => <span key={m}><i style={{ background: METHODS[m].color }} />{METHODS[m].long} {share.total ? Math.round((share.kg[m] / share.total) * 100) : 0}%</span>)}</div>
+          </div>
+          {spendShare > 0 && (
+            <div style={{ marginLeft: 'auto', maxWidth: 340, paddingBottom: 6 }} className="sm muted">
+              <b style={{ color: 'var(--text)' }}>구매액 추정이 총량의 {Math.round(spendShare * 100)}%입니다.</b>{' '}
+              협력사 {num(spendSuppliers)}곳 자료를 받으면 이 몫이 줄어듭니다.{' '}
+              <Link to="/suppliers" className="link">요청 순서 보기<Icon name="arrow" size={12} /></Link>
+            </div>
+          )}
+        </div>
+        <Panel grow tall
+          footer={<>
+            <span className="row" style={{ gap: 6 }}><Level level={4} />제품 실측 <span className="subtle">→</span> <Level level={1} />구매액 추정 · 칸이 많을수록 정확합니다</span>
+            <span className="row"><span>{view.length ? `${pg * PAGE + 1}–${Math.min(view.length, pg * PAGE + PAGE)}` : 0} / {num(view.length)}행</span>
+              <button type="button" className="btn sm" disabled={pg === 0} onClick={() => setPage(pg - 1)} aria-label="이전 쪽"><Icon name="chevL" size={14} /></button>
+              <span>{pg + 1} / {pages}</span>
+              <button type="button" className="btn sm" disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)} aria-label="다음 쪽"><Icon name="chevR" size={14} /></button></span>
+          </>}>
+          <div className="ph tall" style={{ gap: 12 }}>
+            <Seg items={segItems} value={filter} onChange={setFilterKey} />
+            <button type="button" className="btn" style={warnOnly ? { background: 'var(--warn-soft)', borderColor: 'var(--warn-soft)', color: 'var(--warn)' } : undefined}
+              onClick={() => { setWarnOnly(!warnOnly); setPage(0) }} aria-pressed={warnOnly}><Icon name="warn" />경고 있는 행<span className="c" style={{ color: 'inherit' }}>{stat.warn}</span></button>
+            <label className="input" style={{ width: 240, marginLeft: 'auto' }}><Icon name="search" /><input value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} placeholder="품목명·협력사 검색" aria-label="검색" /></label>
+            <label className="input"><select value={method} onChange={(e) => { setMethod(e.target.value); setPage(0) }} aria-label="계산 방법">
+              <option value="all">계산 방법: 전체</option>{METHOD_ORDER.map((m) => <option key={m} value={m}>{METHODS[m].long}</option>)}
+            </select></label>
+          </div>
+          {selected.size > 0 && (
+            <div className="selbar">
+              <Cb on label="선택" /><b>{selected.size}행 선택됨</b>
+              <button type="button" className="btn pri sm" onClick={bulkReview}><Icon name="check" size={14} />검토 완료</button>
+              <button type="button" className="btn ghost sm" onClick={() => setSelected(new Set())}>선택 해제</button>
+              <span className="sm muted" style={{ marginLeft: 'auto' }}>선택한 행은 검토 대기 → 검토 완료로 바뀝니다</span>
+            </div>
+          )}
+          {lines && view.length === 0 ? (
+            <Empty title="조건에 맞는 행이 없습니다">{warnOnly || filter !== 'all' || q || method !== 'all' ? '걸어 둔 필터를 줄여 보세요.' : '이 파일에는 행이 없습니다.'}
+              <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => { setFilter('all'); setWarnOnly(false); setMethod('all'); setQ('') }}>필터 해제</button></Empty>
+          ) : (
+            <div className="scroll">
+              <table className="rv">
+                <thead><tr>
+                  <th style={{ width: 44 }}><Cb on={allOn} onClick={toggleAll} label="전체 선택" /></th>
+                  <th className="num" style={{ width: 48 }}>#</th><th>품목명</th><th style={{ width: 120 }}>협력사</th>
+                  <th className="num" style={{ width: 112 }}>금액</th><th style={{ width: 200 }}>계산 방법</th>
+                  <th className="num" style={{ width: 136 }}>배출량 (t CO2e)</th><th style={{ width: 150 }}>상태</th>
+                  {warnOnly && <th style={{ width: 200 }}>경고</th>}
+                </tr></thead>
+                <tbody>
+                  {rows.map((l, i) => {
+                    const c = calcOf(l); const m = METHODS[c?.method]; const st = STATUS[l.status]
+                    return (
+                      <tr key={l.id} className={`click${selected.has(l.id) ? ' sel' : ''}`} onClick={() => setOpen(view.indexOf(l))}>
+                        <td><Cb on={selected.has(l.id)} onClick={() => toggle(l.id)} label={`${l.item_name} 선택`} /></td>
+                        <td className="num muted">{pg * PAGE + i + 1}</td>
+                        <td className="ell" title={l.item_name}>{l.item_name}</td>
+                        <td>{l.supplier ?? '—'}</td>
+                        <td className="num">{num(l.amount)}{l.currency && l.currency !== 'KRW' ? <span className="subtle"> {l.currency}</span> : null}</td>
+                        <td>{m ? <><Level level={m.level} />{m.label}</> : <span className="subtle">계산 전</span>}</td>
+                        <td className="num">{c ? tonnes(c.kgco2e) : <span className="subtle">{l.status === 'needs_form' ? '형태 고른 뒤' : l.status === 'needs_naics' ? '업종 고른 뒤' : '—'}</span>}</td>
+                        <td>{st && <Tag tone={st.tone}>{l.status === 'reviewed' && <Icon name="check" size={12} />}{st.label}</Tag>}</td>
+                        {warnOnly && <td className="ell"><span className="warn">{term(RULES, l.findings?.[0]?.rule_id) || '—'}</span></td>}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {!lines && !error && <div className="empty">불러오는 중입니다…</div>}
+        </Panel>
+      </div>
+      {open != null && view[open] && <RowModal lines={view} index={open} setIndex={setOpen} batchId={batch.id} user={user} refresh={refresh} notify={notify} close={() => setOpen(null)} />}
+      {confirm && <ConfirmModal batch={batch} lines={all} totalKg={share.total} user={user} onView={view_from_confirm}
+        onDone={() => { setConfirm(false); notify('확정했습니다'); refresh() }} close={() => setConfirm(false)} />}
+      {exporting && <ExportMenu batchId={batch.id} close={() => setExporting(false)} />}
     </>
   )
-}
-
-function countLines(lines) {
-  return Object.fromEntries(
-    statuses.slice(1).map(([status]) => [
-      status,
-      lines.filter((line) => line.status === status).length,
-    ]),
-  )
-}
-
-function ReviewLinks({ id }) {
-  return (
-    <div className="head-actions">
-      <Link className="btn" to={`/scope3/batches/${id}/checks`}>점검 보기</Link>
-      <Link className="btn" to={`/scope3/batches/${id}/confirm`}>확정·내보내기</Link>
-    </div>
-  )
-}
-
-function StatusFilters({ filter, setFilter, counts, total }) {
-  return (
-    <div className="filters" role="group" aria-label="상태 필터">
-      {statuses.map(([status, label]) => (
-        <button
-          key={status}
-          aria-pressed={filter === status}
-          onClick={() => setFilter(status)}
-        >
-          {label}<b>{status === 'all' ? total : counts[status]}</b>
-        </button>
-      ))}
-    </div>
-  )
-}
-
-function ReviewTable({ lines, openLine }) {
-  return (
-    <section className="u7-card table-scroll">
-      <table className="data-table">
-        <thead>
-          <tr>
-            <th>행</th>
-            <th>품목</th>
-            <th>공급사</th>
-            <th>상태</th>
-            <th className="r">수량</th>
-            <th className="r">배출량 (kgCO2e)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((line) => (
-            <ReviewRow key={line.id} line={line} onOpen={openLine} />
-          ))}
-        </tbody>
-      </table>
-    </section>
-  )
-}
-
-function ReviewRow({ line, onOpen }) {
-  const calculation = calcOf(line)
-  return (
-    <tr
-      tabIndex="0"
-      onClick={() => onOpen(line)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') onOpen(line)
-      }}
-    >
-      <td>{line.line_ref}</td>
-      <td>{line.item_name}</td>
-      <td>{line.supplier || '—'}</td>
-      <td><StatusChip status={line.status} /></td>
-      <td className="r num">{kg(line.quantity)} {line.unit}</td>
-      <td className="r num">{calculation ? kg(calculation.kgco2e) : <span className="sub">계산 전</span>}</td>
-    </tr>
-  )
-}
-
-function StatusChip({ status }) {
-  const className = status === 'reviewed'
-    ? 'ok'
-    : status === 'excluded_error' ? 'bad' : 'wait'
-  return <span className={`chip ${className}`}>{labels[status] || status}</span>
 }

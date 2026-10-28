@@ -141,7 +141,7 @@ def run_batch(batch_id: int):
 @router.get("/batches/{batch_id}/lines")
 def list_lines(batch_id: int, status: str | None = None):
     def query(conn):
-        rows=conn.execute("SELECT p.id,p.line_ref,p.item_name,p.quantity,p.unit,p.amount,p.currency,r.status,r.selected_factor_id,r.form_text,r.naics_code FROM purchase_line p JOIN line_review r ON r.purchase_line_id=p.id WHERE p.batch_id=%s AND (%s::text IS NULL OR r.status=%s) ORDER BY p.id",(batch_id,status,status)).fetchall()
+        rows=conn.execute("SELECT p.id,p.line_ref,p.item_name,p.quantity,p.unit,p.amount,p.currency,r.status,r.selected_factor_id,r.form_text,r.naics_code,p.supplier FROM purchase_line p JOIN line_review r ON r.purchase_line_id=p.id WHERE p.batch_id=%s AND (%s::text IS NULL OR r.status=%s) ORDER BY p.id",(batch_id,status,status)).fetchall()
         output=[]
         for row in rows:
             lid=row[0]
@@ -161,7 +161,7 @@ def list_lines(batch_id: int, status: str | None = None):
             findings=[r[0] for r in conn.execute("SELECT payload FROM evidence WHERE purchase_line_id=%s AND kind='finding' ORDER BY id",(lid,))]
             link=conn.execute("SELECT l.supplier_data_id,l.basis,d.kind,l.hybrid_blocked,d.missing_reason FROM supplier_link l JOIN supplier_data d ON d.id=l.supplier_data_id WHERE l.purchase_line_id=%s",(lid,)).fetchone()
             supplier_link={"supplier_data_id":link[0],"basis":link[1],"kind":link[2],"hybrid_blocked":link[3],"missing_reason":link[4]} if link else None
-            output.append({"id":lid,"line_ref":row[1],"item_name":row[2],"quantity":row[3],"unit":row[4],"amount":row[5],"currency":row[6],"status":row[7],"selected_factor_id":row[8],"form_text":row[9],"naics_code":row[10],"candidates":folded,"calculation":calc,"findings":findings,"supplier_link":supplier_link})
+            output.append({"id":lid,"line_ref":row[1],"item_name":row[2],"quantity":row[3],"unit":row[4],"amount":row[5],"currency":row[6],"status":row[7],"selected_factor_id":row[8],"form_text":row[9],"naics_code":row[10],"supplier":row[11],"candidates":folded,"calculation":calc,"findings":findings,"supplier_link":supplier_link})
         output_state=confirm.check_confirmation(conn,batch_id)
         return {"confirmed":output_state["confirmed"],"lines":output}
     return _call(query)

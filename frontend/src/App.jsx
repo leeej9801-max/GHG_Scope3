@@ -1,25 +1,33 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import Shell from '@/components/Shell'
-import BatchListPage from '@/pages/BatchListPage'
+import { AppProvider } from '@/lib/AppContext'
+import { useApp } from '@/lib/useApp'
 import UploadPage from '@/pages/UploadPage'
 import ReviewPage from '@/pages/ReviewPage'
-import ChecksPage from '@/pages/ChecksPage'
-import ConfirmPage from '@/pages/ConfirmPage'
+import SupplierPage from '@/pages/SupplierPage'
 import EvaluationPage from '@/pages/EvaluationPage'
+
+function Home() {
+  const { batch, loaded } = useApp()
+  if (!loaded) return null
+  return <Navigate to={batch ? '/review' : '/upload'} replace />
+}
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Navigate to="/scope3" replace />} />
-        <Route path="/scope3" element={<Shell><BatchListPage /></Shell>} />
-        <Route path="/scope3/upload" element={<Shell><UploadPage /></Shell>} />
-        <Route path="/scope3/batches/:id/review" element={<Shell><ReviewPage /></Shell>} />
-        <Route path="/scope3/batches/:id/checks" element={<Shell><ChecksPage /></Shell>} />
-        <Route path="/scope3/batches/:id/confirm" element={<Shell><ConfirmPage /></Shell>} />
-        <Route path="/scope3/evaluation" element={<Shell><EvaluationPage /></Shell>} />
-        <Route path="*" element={<Navigate to="/scope3" replace />} />
-      </Routes>
-    </BrowserRouter>
+    <AppProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Shell />}>
+            <Route path="/" element={<Home />} />
+            <Route path="/upload" element={<UploadPage />} />
+            <Route path="/review" element={<ReviewPage />} />
+            <Route path="/suppliers" element={<SupplierPage />} />
+            <Route path="/evaluation" element={<EvaluationPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AppProvider>
   )
 }

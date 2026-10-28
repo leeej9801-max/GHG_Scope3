@@ -1,135 +1,184 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import api from '@/api/client'
-import MockNotice from '@/components/MockNotice'
-import { ErrorLine } from '@/components/PageChrome'
+import { Toolbar } from '@/components/Shell'
+import { ErrorNotice, Icon, Panel } from '@/components/ui'
+import { useApp } from '@/lib/useApp'
+import { dateText, errText, num, saveBlob } from '@/lib/format'
 
-// 구성은 LCI-Match 업로드 화면(UploadPage.jsx, u7 클래스)을 따른다
-const READ_COLS = ['행 ID', '품목명', '수량', '단위', '금액', '통화', '공급사', '거래 기간']
-const STEPS = ['파일 읽기', '배출계수 찾기', '계산·입력 점검']
+// 서버가 읽는 열. key는 파일 머리글에 그대로 있어야 한다
+const COLUMNS = [
+  ['line_id', '행 번호', true], ['item_name', '품목명', true], ['quantity', '수량', true], ['unit', '단위', true],
+  ['amount', '금액', true], ['currency', '통화', true], ['supplier_id', '협력사 번호', true], ['period', '구매 기간', true],
+  ['supplier_part_no', '협력사 품번', false],
+]
+const BOM = String.fromCharCode(0xfeff)
+const BOM_RE = new RegExp('^' + BOM)
+const TEMPLATE = `${COLUMNS.map(([k]) => k).join(',')}\n`
+
+// 간단한 CSV 읽기(따옴표 처리 포함). 미리보기와 열 확인에만 쓴다
+function parseCsv(text) {
+  const rows = []
+  let row = [], cell = '', quoted = false
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i += 1 } else if (ch === '"') quoted = false
+      else cell += ch
+    } else if (ch === '"') quoted = true
+    else if (ch === ',') { row.push(cell); cell = '' }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i += 1
+      row.push(cell); cell = ''
+      if (row.some((c) => c !== '')) rows.push(row)
+      row = []
+    } else cell += ch
+  }
+  if (cell !== '' || row.length) { row.push(cell); if (row.some((c) => c !== '')) rows.push(row) }
+  return rows
+}
 
 export default function UploadPage() {
-  const navigate = useNavigate()
-  const inputRef = useRef(null)
+  const nav = useNavigate()
+  const { batches, batch, setBatchId, reload, notify } = useApp()
   const [file, setFile] = useState(null)
-  const [year, setYear] = useState('2024')
-  const [over, setOver] = useState(false)
-  const [step, setStep] = useState(-1) // 진행 중인 단계 번호. -1 = 시작 전
+  const [preview, setPreview] = useState(null) // { headers, rows, total } | { skipped: true }
+  const [year, setYear] = useState(new Date().getFullYear() - 1)
+  const [stage, setStage] = useState('idle') // idle | upload | run | done | error
   const [error, setError] = useState(null)
-  const busy = step >= 0 && step < STEPS.length
+  const [over, setOver] = useState(false)
+  const input = useRef(null)
 
-  async function start() {
-    setError(null)
+  const pick = async (f) => {
+    if (!f) return
+    setFile(f); setError(null); setStage('idle'); setPreview(null)
+    if (f.name.toLowerCase().endsWith('.csv')) {
+      const rows = parseCsv((await f.text()).replace(BOM_RE, ""))
+      setPreview({ headers: rows[0] ?? [], rows: rows.slice(1, 11), total: Math.max(0, rows.length - 1) })
+    } else setPreview({ skipped: true })
+  }
+
+  const headers = preview?.headers ?? []
+  const missing = preview?.headers ? COLUMNS.filter(([k, , req]) => req && !headers.includes(k)) : []
+  const busy = stage === 'upload' || stage === 'run'
+  const canStart = file && !busy && missing.length === 0
+
+  const start = async () => {
+    setError(null); setStage('upload')
     try {
-      setStep(0)
-      const body = new FormData()
-      body.append('file', file)
-      body.append('category', 'cat1')
-      body.append('report_year', year)
-      const { data } = await api.post('/batches/upload', body)
-      setStep(1)
+      const form = new FormData()
+      form.append('file', file); form.append('category', 'cat1'); form.append('report_year', String(year))
+      const { data } = await api.post('/batches/upload', form)
+      setStage('run')
       await api.post(`/batches/${data.batch_id}/run`)
-      setStep(STEPS.length)
-      navigate(`/scope3/batches/${data.batch_id}/review`)
-    } catch (requestError) {
-      setStep(-1)
-      setError(requestError)
-    }
+      setBatchId(data.batch_id); await reload(); setStage('done')
+      notify(`${num(data.line_count)}행을 계산했습니다`)
+      nav('/review')
+    } catch (e) { setError(e); setStage('error') }
   }
 
-  function pick(picked) {
-    if (!picked || busy) return
-    setFile(picked)
-    setError(null)
-  }
+  const steps = [
+    { key: 'read', title: '파일 읽기', done: !!file, text: file ? (preview?.total != null ? `${num(preview.total)}행` : file.name) : '파일을 고르세요' },
+    { key: 'cols', title: '필수 열 확인', done: !!preview && missing.length === 0 && !preview.skipped, bad: missing.length > 0,
+      text: preview?.skipped ? '엑셀은 올린 뒤 서버가 확인합니다' : missing.length ? `'${missing.map((m) => m[1]).join("', '")}' 열 없음` : preview ? '필수 열 모두 찾음' : '대기' },
+    { key: 'calc', title: '배출량 계산', done: stage === 'done', now: busy, bad: stage === 'error',
+      text: { upload: '파일을 올리는 중', run: '계산 중입니다. 몇 분 걸릴 수 있습니다', done: '완료', error: errText(error) }[stage] ?? '[계산 시작]을 누르면 시작합니다' },
+  ]
+  const doneCount = steps.filter((s) => s.done).length
 
   return (
-    <div className="u7">
-      <div className="u7-title">
-        <h1>구매 데이터 업로드</h1>
-        <p>구매 내역을 올리면 품목마다 국내 배출계수를 찾아 배출량을 계산하고, 입력 오류를 점검합니다.</p>
-      </div>
-
-      <ol className="u7-steps" aria-label="사용 순서">
-        <li className="now" aria-current="step"><span className="n">1</span>파일 올리기</li>
-        <li className="bar" aria-hidden="true" />
-        <li><span className="n">2</span>품목 확인·검토</li>
-        <li className="bar" aria-hidden="true" />
-        <li><span className="n">3</span>확정·내보내기</li>
-      </ol>
-
-      <MockNotice path="/batches/upload" />
-
-      <div className="u7-cols">
-        <section className="u7-card u7-main" aria-label="파일 올리기">
-          <div
-            className={over ? 'u7-drop over' : 'u7-drop'}
-            onDragOver={(e) => { e.preventDefault(); setOver(true) }}
-            onDragLeave={() => setOver(false)}
-            onDrop={(e) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files[0]) }}
-          >
-            <p className="big">구매 내역 CSV를 여기에 끌어 놓으세요</p>
-            <p className="or">
-              또는
-              <button type="button" className="btn" disabled={busy} onClick={() => inputRef.current.click()}>
-                파일 선택
-              </button>
-            </p>
-            <input
-              ref={inputRef} type="file" className="visually-hidden" accept=".csv,text/csv"
-              aria-label="구매 내역 파일" tabIndex={-1}
-              onChange={(e) => { pick(e.target.files[0]); e.target.value = '' }}
-            />
-            <p className="limit">csv · UTF-8 · 최대 5MB</p>
-            {file && <p className="limit">선택한 파일: {file.name}</p>}
-          </div>
-          <h2 className="cols-h">읽는 열</h2>
-          <div className="cols">
-            {READ_COLS.map((name) => (
-              <span key={name} className="col-chip">{name}<span className="req">필수</span></span>
-            ))}
-          </div>
-          <p className="hint">수량이 비어 있는 행은 구매 금액으로 계산하고, 그것도 없으면 제외 행으로 표시합니다.</p>
-        </section>
-
-        <div className="u7-side">
-          <section className="u7-card" aria-label="보고 범위">
-            <h2>보고 범위</h2>
-            <div className="field">
-              <span className="lb">카테고리</span>
-              <p className="val">구매한 상품과 서비스</p>
+    <>
+      <Toolbar title="구매 내역 올리기" sub={<div className="steps"><span className="on"><b>1</b>구매 내역 올리기</span><Icon name="chevR" size={14} /><span><b>2</b>검토</span><Icon name="chevR" size={14} /><span><b>3</b>확정·내보내기</span></div>}>
+        <button type="button" className={`btn pri${canStart ? '' : ' off'}`} disabled={!canStart} onClick={start}>
+          {busy ? '계산 중…' : <>계산 시작<Icon name="arrow" /></>}
+        </button>
+      </Toolbar>
+      <div className="body">
+        <ErrorNotice error={stage === 'error' ? error : null} />
+        <div className="cols" style={{ gridTemplateColumns: '1fr 360px' }}>
+          <Panel title="파일 올리기" meta={<span className="sm subtle" style={{ marginLeft: 'auto' }}>xlsx · csv · 최대 5MB</span>}>
+            <div className="pb">
+              <div className={`drop${over ? ' over' : ''}`}
+                onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
+                onDrop={(e) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files[0]) }}>
+                {!file ? (
+                  <div className="drop-empty">
+                    <Icon name="upload" size={24} />
+                    <span>엑셀·CSV 파일을 끌어 놓으세요</span>
+                    <button type="button" className="btn" onClick={() => input.current?.click()}>파일 고르기</button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="row" style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--surface)' }}>
+                      <Icon name="file" size={20} />
+                      <div style={{ flex: 1, minWidth: 0 }}><b>{file.name}</b><div className="sm muted">{(file.size / 1024).toFixed(0)}KB{preview?.total != null && ` · ${num(preview.total)}행`}</div></div>
+                      <button type="button" className="btn sm" onClick={() => input.current?.click()}><Icon name="upload" size={14} />다른 파일로 바꾸기</button>
+                    </div>
+                    {preview?.headers && (
+                      <div style={{ background: 'var(--surface)', overflow: 'auto', maxHeight: 360 }}>
+                        <table className="dense">
+                          <thead><tr>{preview.headers.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+                          <tbody>{preview.rows.map((r, i) => <tr key={i}>{preview.headers.map((h, j) => <td key={h} className={['quantity', 'amount'].includes(h) ? 'num' : ''}>{r[j]}</td>)}</tr>)}</tbody>
+                        </table>
+                      </div>
+                    )}
+                    {preview?.skipped && <div className="sm muted" style={{ padding: 16, background: 'var(--surface)' }}>엑셀 파일은 미리보기를 지원하지 않습니다. 올리면 서버가 첫 시트를 읽습니다.</div>}
+                    {preview?.rows && <div className="row sm muted" style={{ height: 36, padding: '0 16px', borderTop: '1px solid var(--border)', justifyContent: 'space-between', background: 'var(--surface)' }}><span>미리보기</span><span>{preview.rows.length} / {num(preview.total)}행</span></div>}
+                  </>
+                )}
+                <input ref={input} type="file" accept=".csv,.xlsx" hidden onChange={(e) => { pick(e.target.files[0]); e.target.value = '' }} />
+              </div>
+              <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+                <span className="sm muted" style={{ marginRight: 4 }}>읽는 열</span>
+                {COLUMNS.map(([k, label, req]) => {
+                  const miss = preview?.headers && req && !headers.includes(k)
+                  return <span key={k} className={`chip${miss ? ' miss' : ''}`}>{miss && <Icon name="warn" size={12} />}{label}<em>{miss ? '찾지 못함' : req ? '필수' : '선택'} · {k}</em></span>
+                })}
+              </div>
+              <label className="row sm" style={{ gap: 8 }}>
+                <span className="muted">보고 연도</span>
+                <span className="input" style={{ width: 96 }}><input type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="보고 연도" /></span>
+              </label>
             </div>
-            <div className="field">
-              <label className="lb" htmlFor="report-year">보고 연도</label>
-              <input
-                id="report-year" className="inp" type="number" min="2000" max="2100"
-                value={year} onChange={(e) => setYear(e.target.value)} disabled={busy}
-              />
-            </div>
-            <button type="button" className="btn pri" disabled={!file || !year || busy} onClick={start}>
-              업로드하고 계산
-            </button>
-          </section>
-
-          <section className="u7-card" aria-label="처리 현황" aria-live="polite">
-            <h2>처리 현황</h2>
-            <ol className="rail" style={{ '--filled': Math.max(0, step) / (STEPS.length - 1) }}>
-              {STEPS.map((label, i) => {
-                const state = step > i ? 'done' : step === i ? 'now' : 'wait'
-                return (
-                  <li key={label} className={state}>
-                    <span className="dot" aria-hidden="true">{state === 'now' && <i />}</span>
-                    <span className="name">{label}</span>
-                    <span className="cnt">{state === 'done' ? '완료' : state === 'now' ? '진행 중' : '대기'}</span>
-                  </li>
-                )
-              })}
-            </ol>
-            <p className="hint">{busy ? '끝나면 검토 화면으로 넘어갑니다.' : '파일을 올리면 여기에 진행 상황이 나옵니다.'}</p>
-          </section>
+          </Panel>
+          <div className="stack">
+            <Panel title="양식 내려받기">
+              <div style={{ padding: '4px 16px' }}>
+                <div className="dl">
+                  <span className="ic"><Icon name="file" size={18} /></span>
+                  <div style={{ flex: 1 }}><b className="sm">빈 양식</b><div className="cap12 muted">필수 열 이름이 들어 있는 CSV</div></div>
+                  <button type="button" className="btn sm" onClick={() => saveBlob(new Blob([BOM + TEMPLATE], { type: 'text/csv' }), 'purchase-template.csv')}><Icon name="download" size={14} />받기</button>
+                </div>
+              </div>
+            </Panel>
+            <Panel title="처리 현황" meta={<span className="sm muted" style={{ marginLeft: 'auto' }}>{Math.round((doneCount / steps.length) * 100)}%</span>}>
+              <div className="pb" style={{ gap: 20 }}>
+                <div className="prog"><i style={{ width: `${(doneCount / steps.length) * 100}%`, background: stage === 'error' ? 'var(--danger)' : undefined }} /></div>
+                <div className="rail">
+                  {steps.map((s) => (
+                    <div key={s.key} className={`rs${s.done ? ' done' : s.bad ? ' bad' : s.now ? ' now' : ''}`}>
+                      <span className="dot">{s.done && <Icon name="check" size={12} />}{s.bad && <Icon name="x" size={12} />}</span>
+                      <div><b className="sm">{s.title}</b><div className="sm muted">{s.text}</div></div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div style={{ padding: '0 16px 8px', borderTop: '1px solid var(--border)' }}>
+                <div className="sm muted" style={{ padding: '12px 0 4px' }}>최근 업로드</div>
+                {batches.length === 0 && <div className="sm subtle" style={{ padding: '8px 0' }}>아직 올린 파일이 없습니다</div>}
+                {batches.slice(0, 4).map((b) => (
+                  <button type="button" key={b.id} className="row sm link" style={{ height: 32, width: '100%', fontWeight: b.id === batch?.id ? 600 : 400 }}
+                    onClick={() => { setBatchId(b.id); nav('/review') }}>
+                    <span className="ell" style={{ flex: 1, textAlign: 'left', color: 'var(--text)' }}>{b.source_name}</span>
+                    <span className="muted" style={{ fontWeight: 400 }}>{num(b.line_count)}행 · {dateText(b.created_at)}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="pf"><span>지난 업로드 {batches.length}건</span></div>
+            </Panel>
+          </div>
         </div>
       </div>
-      <ErrorLine error={error} />
-    </div>
+    </>
   )
 }

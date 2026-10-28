@@ -1,0 +1,69 @@
+import { useEffect, useState } from 'react'
+import api from '@/api/client'
+import { ErrorNotice, Icon, Modal, Notice } from '@/components/ui'
+import { num, tonnes } from '@/lib/format'
+
+// [확정] 확인 창. 남은 일을 표로 보여 주고, 모두 0일 때만 확정할 수 있다
+export default function ConfirmModal({ batch, lines, totalKg, user, onView, onDone, close }) {
+  const [blockers, setBlockers] = useState(null)
+  const [confirmation, setConfirmation] = useState(null)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    api.get(`/batches/${batch.id}/blockers`).then((r) => setBlockers(r.data)).catch(setError)
+    api.get(`/batches/${batch.id}/confirmation`).then((r) => setConfirmation(r.data)).catch(() => {})
+  }, [batch.id])
+
+  const c = blockers?.counts ?? {}
+  const rows = blockers && [
+    { key: 'form', label: '확인 필요 (형태·업종)', n: (c.needs_form ?? 0) + (c.needs_naics ?? 0) },
+    { key: 'review', label: '검토 대기', n: c.needs_review ?? 0 },
+    { key: 'warn', label: '풀지 않은 경고', n: blockers.unresolved_errors?.length ?? 0 },
+    { key: 'excluded', label: '단위 환산 못 한 행', n: c.excluded_error ?? 0 },
+  ]
+  const ready = rows && rows.every((r) => r.n === 0)
+  const nameOk = user.trim() !== ''
+
+  const confirm = async () => {
+    setBusy(true); setError(null)
+    try { await api.post(`/batches/${batch.id}/confirm`, { user: user.trim() }); await onDone() } catch (e) { setError(e) } finally { setBusy(false) }
+  }
+
+  return (
+    <Modal title={ready ? '확정할 수 있습니다' : '확정하기 전에 남은 일'} sub={`구매한 원자재·서비스 · ${batch.report_year}년`} onClose={close}
+      footer={<>
+        <button type="button" className="btn ghost lg" onClick={close}>취소</button>
+        <button type="button" className={`btn lg ${ready && nameOk ? 'pri' : 'off'}`} disabled={!ready || !nameOk || busy} onClick={confirm}><Icon name="lock" />{busy ? '확정하는 중…' : '확정'}</button>
+      </>}>
+      <ErrorNotice error={error} />
+      {!blockers && !error && <div className="sm muted">남은 일을 확인하는 중입니다…</div>}
+      {rows && (
+        <table>
+          <thead><tr><th>항목</th><th className="num">행 수</th><th /></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td>{r.label}</td>
+                <td className="num">{r.n === 0 ? <span className="row" style={{ justifyContent: 'flex-end', color: 'var(--primary)' }}><Icon name="check" size={14} />0</span> : <b>{num(r.n)}</b>}</td>
+                <td style={{ textAlign: 'right' }}>{r.n > 0 && <button type="button" className="link sm" onClick={() => onView(r.key)}>행 보기<Icon name="arrow" size={12} /></button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {ready && (
+        <dl className="kv">
+          <dt>확정 범위</dt><dd>구매한 원자재·서비스 · {batch.report_year}년 · {num(lines.length)}행 · {tonnes(totalKg)} t CO2e</dd>
+          <dt>확정하는 사람</dt><dd>{nameOk ? user : <span className="warn">왼쪽 아래에 담당자 이름을 입력하세요</span>}</dd>
+        </dl>
+      )}
+      <Notice>
+        {ready
+          ? '확정 뒤 구매 내역이나 협력사 자료가 바뀌면 확정이 자동으로 풀립니다. 풀린 이유는 기록에 남습니다.'
+          : <>남은 일이 모두 0이어야 확정할 수 있습니다. 각 줄의 <b>행 보기</b>를 누르면 검토 표가 그 조건으로 걸러집니다.</>}
+      </Notice>
+      {confirmation?.confirmed && <div className="sm muted">이 파일은 이미 확정되어 있습니다.</div>}
+    </Modal>
+  )
+}
