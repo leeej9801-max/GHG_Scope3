@@ -141,7 +141,7 @@ def run_batch(batch_id: int):
 @router.get("/batches/{batch_id}/lines")
 def list_lines(batch_id: int, status: str | None = None):
     def query(conn):
-        rows=conn.execute("SELECT p.id,p.line_ref,p.item_name,p.quantity,p.unit,p.amount,p.currency,r.status,r.selected_factor_id,r.form_text,r.naics_code FROM purchase_line p JOIN line_review r ON r.purchase_line_id=p.id WHERE p.batch_id=%s AND (%s IS NULL OR r.status=%s) ORDER BY p.id",(batch_id,status,status)).fetchall()
+        rows=conn.execute("SELECT p.id,p.line_ref,p.item_name,p.quantity,p.unit,p.amount,p.currency,r.status,r.selected_factor_id,r.form_text,r.naics_code FROM purchase_line p JOIN line_review r ON r.purchase_line_id=p.id WHERE p.batch_id=%s AND (%s::text IS NULL OR r.status=%s) ORDER BY p.id",(batch_id,status,status)).fetchall()
         output=[]
         for row in rows:
             lid=row[0]
