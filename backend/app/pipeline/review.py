@@ -71,6 +71,19 @@ def mark_reviewed(conn, line_id, user):
     return "reviewed"
 
 
+def mark_reviewed_bulk(conn, line_ids, user):
+    if not user or not user.strip():
+        return {"reviewed": [], "skipped": [{"line_id": lid, "reason": "검토자가 필요합니다"} for lid in line_ids]}
+    reviewed, skipped = [], []
+    for line_id in dict.fromkeys(line_ids):
+        try:
+            mark_reviewed(conn, line_id, user)
+            reviewed.append(line_id)
+        except ValueError as exc:
+            skipped.append({"line_id": line_id, "reason": str(exc)})
+    return {"reviewed": reviewed, "skipped": skipped}
+
+
 def ack_finding(conn, line_id, rule_id, reason, user):
     _line(conn,line_id)
     if not reason or not reason.strip():

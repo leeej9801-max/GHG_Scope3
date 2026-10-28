@@ -88,6 +88,8 @@ def run_pipeline(conn, batch_id, embedder, price_index=None):
     batch = conn.execute("SELECT report_year FROM import_batch WHERE id=%s", (batch_id,)).fetchone()
     if not batch:
         raise ValueError(f"배치를 찾을 수 없습니다: {batch_id}")
+    from app.pipeline.supplier import auto_link
+    auto_link(conn, batch_id)
     year = batch[0]
     lines = [dict(zip(("id","item_name","quantity","unit","amount","currency","supplier_id","period"), row)) for row in conn.execute(
         "SELECT id,item_name,quantity,unit,amount,currency,supplier,period FROM purchase_line WHERE batch_id=%s ORDER BY id", (batch_id,))]

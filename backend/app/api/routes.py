@@ -1,15 +1,22 @@
+import csv
+from datetime import date, datetime
+from io import BytesIO
+import tempfile
+from pathlib import Path
 from typing import Any
 
 import psycopg
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from app.db.connection import conninfo
 from app.pipeline import confirm, review, run
 from app.pipeline.forms import form_check
 from app.matching.embedder import OllamaEmbedder
+from openpyxl import load_workbook
 
 router = APIRouter()
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
 
 class FormBody(BaseModel):
@@ -24,6 +31,10 @@ class SupplierBody(BaseModel):
     payload: dict[str, Any]
 
 class UserBody(BaseModel):
+    user: str
+
+class ReviewBulkBody(BaseModel):
+    line_ids: list[int]
     user: str
 
 class AckBody(BaseModel):
@@ -45,6 +56,77 @@ def import_batch(file_path: str, category: str, report_year: int):
     return _call(run.import_lines,file_path,category,report_year)
 
 
+@router.post("/batches/upload")
+async def upload_batch(file: UploadFile = File(...), category: str = Form(...), report_year: int = Form(...)):
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="CSV 파일이 필요합니다")
+    try:
+        with tempfile.TemporaryDirectory() as directory:
+            suffix=Path(file.filename).suffix.lower()
+            if suffix not in {".csv",".xlsx"}:
+                raise HTTPException(status_code=400, detail="CSV 또는 XLSX 파일만 업로드할 수 있습니다")
+            source_path = Path(directory) / Path(file.filename).name
+            path = source_path if suffix == ".csv" else Path(directory) / (Path(file.filename).stem + ".csv")
+            size = 0
+            with source_path.open("wb") as handle:
+                while chunk := await file.read(64 * 1024):
+                    size += len(chunk)
+                    if size > MAX_UPLOAD_BYTES:
+                        raise HTTPException(status_code=413, detail="업로드 파일은 5MB 이하여야 합니다")
+                    handle.write(chunk)
+            if suffix == ".xlsx":
+                workbook=load_workbook(source_path, data_only=True, read_only=True)
+                try:
+                    sheet=workbook.worksheets[0]
+                    with path.open("w",encoding="utf-8-sig",newline="") as handle:
+                        writer=csv.writer(handle)
+                        for row in sheet.iter_rows(values_only=True):
+                            writer.writerow([v.isoformat() if isinstance(v,(date,datetime)) else ("" if v is None else str(v)) for v in row])
+                finally:
+                    workbook.close()
+            try:
+                with path.open(encoding="utf-8-sig", newline="") as handle:
+                    reader = csv.DictReader(handle)
+                    line_count = sum(1 for _ in reader)
+            except (UnicodeDecodeError, csv.Error) as exc:
+                raise HTTPException(status_code=400, detail="CSV 파일을 읽을 수 없습니다") from exc
+            if not line_count:
+                raise HTTPException(status_code=400, detail="CSV 파일이 비어 있습니다")
+
+            def do_import(conn):
+                batch_id = run.import_lines(conn, path, category, report_year)
+                return {"batch_id": batch_id, "line_count": line_count}
+
+            return _call(do_import)
+    finally:
+        await file.close()
+
+
+@router.get("/batches")
+def list_batches():
+    def query(conn):
+        rows = conn.execute(
+            "SELECT b.id,b.category,b.report_year,b.source_name,b.created_at,count(p.id),"
+            "count(p.id) FILTER (WHERE r.status='needs_form'),"
+            "count(p.id) FILTER (WHERE r.status='needs_naics'),"
+            "count(p.id) FILTER (WHERE r.status='needs_review'),"
+            "count(p.id) FILTER (WHERE r.status='reviewed'),"
+            "count(p.id) FILTER (WHERE r.status='excluded_error'),"
+            "EXISTS (SELECT 1 FROM category_confirmation c WHERE c.batch_id=b.id AND c.active) "
+            "FROM import_batch b LEFT JOIN purchase_line p ON p.batch_id=b.id "
+            "LEFT JOIN line_review r ON r.purchase_line_id=p.id "
+            "GROUP BY b.id ORDER BY b.created_at DESC,b.id DESC"
+        ).fetchall()
+        return [
+            {"id": row[0], "category": row[1], "report_year": row[2], "source_name": row[3],
+             "created_at": row[4], "line_count": row[5],
+             "status_counts": dict(zip(("needs_form", "needs_naics", "needs_review", "reviewed", "excluded_error"), row[6:11])),
+             "confirmed": row[11]}
+            for row in rows
+        ]
+    return _call(query)
+
+
 @router.post("/batches/{batch_id}/run")
 def run_batch(batch_id: int):
     try:
@@ -59,7 +141,7 @@ def run_batch(batch_id: int):
 @router.get("/batches/{batch_id}/lines")
 def list_lines(batch_id: int, status: str | None = None):
     def query(conn):
-        rows=conn.execute("SELECT p.id,p.line_ref,p.item_name,p.quantity,p.unit,p.amount,p.currency,r.status,r.selected_factor_id,r.form_text,r.naics_code FROM purchase_line p JOIN line_review r ON r.purchase_line_id=p.id WHERE p.batch_id=%s AND (%s IS NULL OR r.status=%s) ORDER BY p.id",(batch_id,status,status)).fetchall()
+        rows=conn.execute("SELECT p.id,p.line_ref,p.item_name,p.quantity,p.unit,p.amount,p.currency,r.status,r.selected_factor_id,r.form_text,r.naics_code FROM purchase_line p JOIN line_review r ON r.purchase_line_id=p.id WHERE p.batch_id=%s AND (%s::text IS NULL OR r.status=%s) ORDER BY p.id",(batch_id,status,status)).fetchall()
         output=[]
         for row in rows:
             lid=row[0]
@@ -77,7 +159,9 @@ def list_lines(batch_id: int, status: str | None = None):
                 folded.append(entry)
             calc=conn.execute("SELECT method,kgco2e,assumptions FROM calc_line WHERE purchase_line_id=%s ORDER BY id DESC LIMIT 1",(lid,)).fetchone()
             findings=[r[0] for r in conn.execute("SELECT payload FROM evidence WHERE purchase_line_id=%s AND kind='finding' ORDER BY id",(lid,))]
-            output.append({"id":lid,"line_ref":row[1],"item_name":row[2],"quantity":row[3],"unit":row[4],"amount":row[5],"currency":row[6],"status":row[7],"selected_factor_id":row[8],"form_text":row[9],"naics_code":row[10],"candidates":folded,"calculation":calc,"findings":findings})
+            link=conn.execute("SELECT l.supplier_data_id,l.basis,d.kind,l.hybrid_blocked,d.missing_reason FROM supplier_link l JOIN supplier_data d ON d.id=l.supplier_data_id WHERE l.purchase_line_id=%s",(lid,)).fetchone()
+            supplier_link={"supplier_data_id":link[0],"basis":link[1],"kind":link[2],"hybrid_blocked":link[3],"missing_reason":link[4]} if link else None
+            output.append({"id":lid,"line_ref":row[1],"item_name":row[2],"quantity":row[3],"unit":row[4],"amount":row[5],"currency":row[6],"status":row[7],"selected_factor_id":row[8],"form_text":row[9],"naics_code":row[10],"candidates":folded,"calculation":calc,"findings":findings,"supplier_link":supplier_link})
         output_state=confirm.check_confirmation(conn,batch_id)
         return {"confirmed":output_state["confirmed"],"lines":output}
     return _call(query)
@@ -111,6 +195,8 @@ def search_naics(q: str):
 def supplier_input(line_id: int, body: SupplierBody): return _call(review.input_supplier,line_id,body.kind,body.payload)
 @router.post("/lines/{line_id}/review")
 def mark_reviewed(line_id: int, body: UserBody): return _call(review.mark_reviewed,line_id,body.user)
+@router.post("/lines/review-bulk")
+def mark_reviewed_bulk(body: ReviewBulkBody): return _call(review.mark_reviewed_bulk,body.line_ids,body.user)
 @router.post("/lines/{line_id}/ack")
 def acknowledge(line_id: int, body: AckBody): return _call(review.ack_finding,line_id,body.rule_id,body.reason,body.user)
 @router.get("/batches/{batch_id}/blockers")

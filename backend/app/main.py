@@ -3,10 +3,14 @@ import psycopg
 from app.db.connection import conninfo
 from app.api.routes import router as pipeline_router
 from app.api.export_routes import router as export_router
+from app.api.eval_routes import router as eval_router
+from app.api.supplier_routes import router as supplier_router
 
 app = FastAPI(title="GHG Scope 3")
 app.include_router(pipeline_router)
 app.include_router(export_router)
+app.include_router(eval_router)
+app.include_router(supplier_router)
 
 @app.get("/health")
 def health():

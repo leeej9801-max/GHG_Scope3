@@ -1,0 +1,2 @@
+line_id,item_name,quantity,unit,amount,currency,supplier_id,period,supplier_part_no
+P-1,알루미늄 판재,10,kg,20,KRW,S-1,2024-01,PN-1
