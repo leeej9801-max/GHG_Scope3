@@ -17,12 +17,13 @@ const BOM_RE = new RegExp('^' + BOM)
 const TEMPLATE = `${COLUMNS.map(([k]) => k).join(',')}\n`
 
 // 전체 흐름 안내. 누가 하는지(AI 후보·코드 계산·사람 결정)를 같이 보인다
+// 설명은 줄을 미리 나눠 둔다(줄마다 짧게). 화면 폭과 상관없이 같은 모양으로 보이게 하려는 것
 const FLOW = [
-  ['upload', '구매 내역 올리기', '사람', '구매 품목·수량·금액·협력사가 든 파일을 올립니다', '행 목록'],
-  ['search', '계수 찾기·계산', 'AI 후보 · 코드 계산', 'AI가 품목명에 맞는 배출계수 후보를 찾고, 계산은 코드가 합니다', '행마다 배출량·계산 방법·경고'],
-  ['table', '검토', '사람', '후보와 형태를 고르고 경고를 확인해 행을 검토 완료로 바꿉니다', '검토 완료 행'],
-  ['building', '협력사 자료', '사람 · 코드 연결', '요청 우선도가 높은 협력사부터 자료를 받아 올리면 해당 행이 다시 계산됩니다', '더 정확한 계산 방법'],
-  ['lock', '확정·내보내기', '사람', '남은 문제를 확인하고 확정합니다. 확정 뒤에는 바뀌지 않습니다', '엑셀·JSON 보고 자료'],
+  ['upload', '구매 내역 올리기', '사람', ['품목·수량·금액이 든', '구매 파일을 올립니다'], '행 목록'],
+  ['search', '계수 찾기·계산', 'AI 후보 · 코드 계산', ['AI가 품목에 맞는', '계수 후보를 찾고,', '계산은 코드가 합니다'], '배출량·계산 방법·경고'],
+  ['table', '검토', '사람', ['후보·형태를 고르고', '경고를 확인해', '검토 완료로 바꿉니다'], '검토 완료 행'],
+  ['building', '협력사 자료', '사람 · 코드 연결', ['요청 우선도 순으로', '협력사 자료를 받으면', '그 행을 다시 계산합니다'], '더 정확한 계산 방법'],
+  ['lock', '확정·내보내기', '사람', ['남은 문제를 확인하고', '확정합니다.', '확정 뒤에는 잠깁니다'], '엑셀·JSON 보고 자료'],
 ]
 
 // 간단한 CSV 읽기(따옴표 처리 포함). 미리보기와 열 확인에만 쓴다
@@ -203,14 +204,15 @@ export default function UploadPage() {
             </Panel>
           </div>
         </div>
-        <div style={{ flex: 'none' }}><Panel title="전체 흐름" meta={<span className="sm muted" style={{ marginLeft: 'auto' }}>AI는 후보를 내고, 계산은 코드가, 결정은 사람이 합니다</span>}>
+        <div style={{ flex: 'none' }}><Panel>
+          <div className="ph" style={{ borderBottom: 0 }}><h2 className="h3">전체 흐름</h2></div>
           <ol className="flow">
             {FLOW.map(([icon, title, who, text, out], i) => (
               <li key={title} className={i === 0 ? 'on' : ''}>
                 <div className="flow-top"><span className="flow-ic"><Icon name={icon} size={20} /></span>{i < FLOW.length - 1 && <span className="flow-line" />}</div>
                 <b>{i + 1}. {title}</b>
                 <span className="flow-who">{who}</span>
-                <p>{text}</p>
+                <p>{text.map((t) => <span key={t}>{t}</span>)}</p>
                 <div className="flow-out"><Icon name="arrow" size={12} />{out}</div>
               </li>
             ))}
