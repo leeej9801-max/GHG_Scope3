@@ -104,7 +104,7 @@ function ReviewBody({ batch }) {
       <div className="body" style={{ gap: 0 }}>
         <ErrorNotice error={error} />
         <div className="row" style={{ gap: 32, margin: '0 0 16px', alignItems: 'center' }}>
-          <div style={{ whiteSpace: 'nowrap' }}><div className="sm muted">총 배출량</div><div><span className="big">{tonnes(share.total)}</span> <span className="muted">t CO2e</span></div></div>
+          <div style={{ whiteSpace: 'nowrap', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}><div className="sm muted">총 배출량</div><div><span className="big">{tonnes(share.total)}</span> <span className="muted">t CO2e</span></div></div>
           <div className="barwrap" tabIndex={0} aria-label="계산 방법별 배출량 구성"
             onMouseMove={(e) => {
               // 설명 상자는 마우스 위치를 따라가고, 상자 위로 옮기면 멈춰서 링크를 누를 수 있다
@@ -122,9 +122,9 @@ function ReviewBody({ batch }) {
             <div className="bar big">{METHOD_ORDER.map((m) => <i key={m} style={{ width: `${share.total ? (share.kg[m] / share.total) * 100 : 0}%`, background: METHODS[m].color }} />)}</div>
             <div className="lg" style={{ marginTop: 8, gap: 24 }}>{METHOD_ORDER.map((m) => <span key={m}><i style={{ background: METHODS[m].color }} />{METHODS[m].long} {share.total ? Math.round((share.kg[m] / share.total) * 100) : 0}%</span>)}</div>
           </div>
-          <div className="row" style={{ flex: 'none' }}>
-            <button type="button" className="btn lg" style={{ padding: '0 20px', fontSize: 15 }} onClick={() => setExporting((v) => !v)} aria-haspopup="dialog"><Icon name="download" size={18} />내보내기<Icon name="chevD" size={14} /></button>
-            <button type="button" className="btn lg pri" style={{ padding: '0 28px', fontSize: 15 }} onClick={() => setConfirm(true)}><Icon name="lock" size={18} />확정</button>
+          <div className="row" style={{ flex: 'none', alignItems: 'stretch', height: 48 }}>
+            <button type="button" className="btn lg" style={{ padding: '0 20px', fontSize: 15, height: 'auto' }} onClick={() => setExporting((v) => !v)} aria-haspopup="dialog"><Icon name="download" size={18} />내보내기<Icon name="chevD" size={14} /></button>
+            <button type="button" className="btn lg pri" style={{ padding: '0 28px', fontSize: 15, height: 'auto' }} onClick={() => setConfirm(true)}><Icon name="lock" size={18} />확정</button>
           </div>
         </div>
         <Panel grow tall
