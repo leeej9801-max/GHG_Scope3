@@ -128,12 +128,14 @@ export default function UploadPage() {
                 )}
                 <input ref={input} type="file" accept=".csv,.xlsx" hidden onChange={(e) => { pick(e.target.files[0]); e.target.value = '' }} />
               </div>
-              <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-                <span className="sm muted" style={{ marginRight: 4 }}>읽는 열</span>
-                {COLUMNS.map(([k, label, req]) => {
-                  const miss = preview?.headers && req && !headers.includes(k)
-                  return <span key={k} className={`chip${miss ? ' miss' : ''}`}>{miss && <Icon name="warn" size={12} />}{label}<em>{miss ? '찾지 못함' : req ? '필수' : '선택'} · {k}</em></span>
-                })}
+              <div>
+                <div className="sm muted" style={{ marginBottom: 8 }}>읽는 열 <span className="subtle">· 마우스를 올리면 파일에 써야 할 영문 머리글이 보입니다</span></div>
+                <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+                  {COLUMNS.map(([k, label, req]) => {
+                    const miss = preview?.headers && req && !headers.includes(k)
+                    return <span key={k} className={`chip${miss ? ' miss' : ''}`} title={k}>{miss && <Icon name="warn" size={12} />}{label}{!req && <em>선택</em>}{miss && <em>찾지 못함</em>}</span>
+                  })}
+                </div>
               </div>
               <label className="row sm" style={{ gap: 8 }}>
                 <span className="muted">보고 연도</span>

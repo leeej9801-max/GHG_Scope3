@@ -68,7 +68,7 @@ tbody tr.click{cursor:pointer}tbody tr.click:hover td{background:var(--sunken)}t
 .mf{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;flex:none}
 .drop{border:1.5px dashed var(--border-strong);border-radius:12px;background:#FAFBFC;overflow:hidden}
 .drop.over{border-color:var(--primary);background:var(--primary-soft)}
-.drop-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 16px;color:var(--muted);text-align:center}
+.drop-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:280px;padding:28px 16px;color:var(--muted);text-align:center}
 .muted{color:var(--muted)}.subtle{color:var(--subtle)}.sm{font-size:13px;line-height:18px}.cap12{font-size:12px;line-height:16px}
 .hl{background:var(--primary-soft)}th.hl{color:var(--primary)}
 .link{color:var(--primary);font-weight:600;display:inline-flex;gap:4px;align-items:center;cursor:pointer;background:none;border:0;padding:0}
