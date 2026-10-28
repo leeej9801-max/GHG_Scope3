@@ -207,7 +207,7 @@ export default function UploadPage() {
           <ol className="flow">
             {FLOW.map(([icon, title, who, text, out], i) => (
               <li key={title} className={i === 0 ? 'on' : ''}>
-                <div className="flow-top"><span className="flow-ic"><Icon name={icon} size={20} /></span>{i < FLOW.length - 1 && <span className="flow-line" />}</div>
+                <div className="flow-top"><span className="flow-ic"><Icon name={icon} size={28} /></span>{i < FLOW.length - 1 && <span className="flow-line" />}</div>
                 <b>{i + 1}. {title}</b>
                 <span className="flow-who">{who}</span>
                 <p>{text.map((t) => <span key={t}>{t}</span>)}</p>

@@ -92,11 +92,12 @@ tbody tr.click{cursor:pointer}tbody tr.click:hover td{background:var(--sunken)}t
 .flow{list-style:none;margin:0;padding:20px 16px;display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
 .flow li{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;min-width:0;padding:8px 0 4px;border-radius:10px;cursor:default}
 .flow-top{display:flex;justify-content:center;margin-bottom:8px}
-.flow-ic{width:40px;height:40px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--sunken);color:var(--muted);transition:background .12s,color .12s}
+.flow-ic{width:56px;height:56px;flex:none;border-radius:14px;display:grid;place-items:center;background:var(--sunken);color:var(--muted);transition:background .12s,color .12s}
 .flow li.on .flow-ic,.flow li:hover .flow-ic{background:var(--primary-soft);color:var(--primary)}
-.flow-line{position:absolute;top:28px;left:calc(50% + 28px);width:calc(100% - 40px);height:1px;background:var(--border-strong)}
-.flow-who{font-size:12px;color:var(--primary);font-weight:500}
-.flow p{margin:2px 0 6px;font-size:13px;line-height:18px;color:var(--muted)}.flow p span,.flow b{display:block;white-space:nowrap}.flow-out{white-space:nowrap}
+.flow-line{position:absolute;top:36px;left:calc(50% + 36px);width:calc(100% - 56px);height:1px;background:var(--border-strong)}
+.flow li b{font-size:16px;line-height:22px}
+.flow-who{font-size:13px;color:var(--primary);font-weight:500}
+.flow p{margin:2px 0 6px;font-size:14px;line-height:20px;color:var(--muted)}.flow p span,.flow b{display:block;white-space:nowrap}.flow-out{white-space:nowrap}
 .flow{padding-top:4px}
 .flow-out{margin-top:auto;display:flex;justify-content:center;align-items:center;gap:6px;font-size:12px;color:var(--text);padding:4px 8px;border-radius:6px;background:var(--sunken);width:fit-content}
 .stack{display:flex;flex-direction:column;gap:16px;min-height:0}
