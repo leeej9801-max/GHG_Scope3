@@ -37,6 +37,7 @@ function ReviewBody({ batch }) {
   const [open, setOpen] = useState(null) // 행 상세로 연 행의 목록 위치
   const [confirm, setConfirm] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [tipX, setTipX] = useState(null)
 
   const batchId = batch.id
   const [tick, setTick] = useState(0)
@@ -100,23 +101,29 @@ function ReviewBody({ batch }) {
   return (
     <>
       <Toolbar title="검토" sub={`구매한 원자재·서비스 · ${batch.report_year}년`}>
-        <button type="button" className="btn" onClick={() => setExporting((v) => !v)} aria-haspopup="dialog"><Icon name="download" />내보내기<Icon name="chevD" size={14} /></button>
+        <button type="button" className="btn lg" style={{ padding: '0 20px', fontSize: 15 }} onClick={() => setExporting((v) => !v)} aria-haspopup="dialog"><Icon name="download" size={18} />내보내기<Icon name="chevD" size={14} /></button>
         <button type="button" className="btn lg pri" style={{ padding: '0 28px', fontSize: 15 }} onClick={() => setConfirm(true)}><Icon name="lock" size={18} />확정</button>
       </Toolbar>
       <div className="body" style={{ gap: 0 }}>
         <ErrorNotice error={error} />
-        <div className="row" style={{ gap: 32, margin: '0 0 16px', alignItems: 'flex-end' }}>
+        <div className="row" style={{ gap: 32, margin: '8px 0 16px', alignItems: 'flex-end' }}>
           <div style={{ whiteSpace: 'nowrap' }}><div className="sm muted">총 배출량</div><div><span className="big">{tonnes(share.total)}</span> <span className="muted">t CO2e</span></div></div>
-          <div className="barwrap" tabIndex={0} aria-label="계산 방법별 배출량 구성">
+          <div className="barwrap" tabIndex={0} aria-label="계산 방법별 배출량 구성"
+            onMouseMove={(e) => {
+              // 설명 상자는 마우스 위치를 따라가고, 상자 위로 옮기면 멈춰서 링크를 누를 수 있다
+              if (e.target.closest('.tip')) return
+              const box = e.currentTarget.getBoundingClientRect()
+              setTipX(Math.min(Math.max(e.clientX - box.left, 150), box.width - 150))
+            }}>
             {spendShare > 0 && (
-              <div className="tip" role="tooltip">
+              <div className="tip" role="tooltip" style={tipX == null ? undefined : { left: tipX, right: 'auto', transform: 'translateX(-50%)' }}>
                 <b>구매액 추정이 총량의 {Math.round(spendShare * 100)}%입니다.</b>{' '}
                 협력사 {num(spendSuppliers)}곳 자료를 받으면 이 몫이 줄어듭니다.{' '}
                 <Link to="/suppliers" className="link">요청 순서 보기<Icon name="arrow" size={12} /></Link>
               </div>
             )}
             <div className="bar big">{METHOD_ORDER.map((m) => <i key={m} style={{ width: `${share.total ? (share.kg[m] / share.total) * 100 : 0}%`, background: METHODS[m].color }} />)}</div>
-            <div className="lg" style={{ marginTop: 8, justifyContent: 'space-between' }}>{METHOD_ORDER.map((m) => <span key={m}><i style={{ background: METHODS[m].color }} />{METHODS[m].long} {share.total ? Math.round((share.kg[m] / share.total) * 100) : 0}%</span>)}</div>
+            <div className="lg" style={{ marginTop: 8, gap: 24 }}>{METHOD_ORDER.map((m) => <span key={m}><i style={{ background: METHODS[m].color }} />{METHODS[m].long} {share.total ? Math.round((share.kg[m] / share.total) * 100) : 0}%</span>)}</div>
           </div>
         </div>
         <Panel grow tall
@@ -150,12 +157,13 @@ function ReviewBody({ batch }) {
           ) : (
             <div className="scroll">
               <table className="rv">
+                <colgroup>{(warnOnly ? [4, 4, 18, 10, 11, 15, 12, 12, 14] : [4, 4, 22, 12, 13, 18, 14, 13]).map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
                 <thead><tr>
-                  <th style={{ width: 44 }}><Cb on={allOn} onClick={toggleAll} label="전체 선택" /></th>
-                  <th className="num" style={{ width: 48 }}>#</th><th>품목명</th><th style={{ width: 120 }}>협력사</th>
-                  <th className="num" style={{ width: 112 }}>금액</th><th style={{ width: 200 }}>계산 방법</th>
-                  <th className="num" style={{ width: 136 }}>배출량 (t CO2e)</th><th style={{ width: 150 }}>상태</th>
-                  {warnOnly && <th style={{ width: 200 }}>경고</th>}
+                  <th><Cb on={allOn} onClick={toggleAll} label="전체 선택" /></th>
+                  <th className="num">#</th><th>품목명</th><th>협력사</th>
+                  <th className="num">금액</th><th>계산 방법</th>
+                  <th className="num">배출량 (t CO2e)</th><th>상태</th>
+                  {warnOnly && <th>경고</th>}
                 </tr></thead>
                 <tbody>
                   {rows.map((l, i) => {
