@@ -112,7 +112,7 @@ export default function UploadPage() {
       </Toolbar>
       <div className="body">
         <ErrorNotice error={stage === 'error' ? error : null} />
-        <div className="cols" style={{ gridTemplateColumns: '1fr 360px', flex: 'none' }}>
+        <div className="cols up" style={{ flex: 'none' }}>
           <Panel title="파일 올리기" meta={<span className="sm subtle" style={{ marginLeft: 'auto' }}>xlsx · csv · 최대 5MB</span>}>
             <div className="pb">
               <div className={`drop${over ? ' over' : ''}`}
@@ -132,7 +132,7 @@ export default function UploadPage() {
                       <button type="button" className="btn sm" onClick={() => input.current?.click()}><Icon name="upload" size={14} />다른 파일로 바꾸기</button>
                     </div>
                     {preview?.headers && (
-                      <div style={{ background: 'var(--surface)', overflow: 'auto', maxHeight: 360 }}>
+                      <div style={{ background: 'var(--surface)', overflow: 'auto', maxHeight: 190 }}>
                         <table className="dense">
                           <thead><tr>{preview.headers.map((h) => <th key={h}>{h}</th>)}</tr></thead>
                           <tbody>{preview.rows.map((r, i) => <tr key={i}>{preview.headers.map((h, j) => <td key={h} className={['quantity', 'amount'].includes(h) ? 'num' : ''}>{r[j]}</td>)}</tr>)}</tbody>
@@ -145,20 +145,18 @@ export default function UploadPage() {
                 )}
                 <input ref={input} type="file" accept=".csv,.xlsx" hidden onChange={(e) => { pick(e.target.files[0]); e.target.value = '' }} />
               </div>
-              <div className="row" style={{ gap: 24, alignItems: 'flex-end' }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="sm muted" style={{ marginBottom: 8 }}>읽는 열 <span className="subtle">· 마우스를 올리면 파일에 써야 할 영문 머리글이 보입니다</span></div>
-                  <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-                    {COLUMNS.map(([k, label, req]) => {
-                      const miss = preview?.headers && req && !headers.includes(k)
-                      return <span key={k} className={`chip${miss ? ' miss' : ''}`} title={k}>{miss && <Icon name="warn" size={12} />}{label}{!req && <em>선택</em>}{miss && <em>찾지 못함</em>}</span>
-                    })}
-                  </div>
+              <div>
+                <div className="sm muted" style={{ marginBottom: 8 }}>읽는 열 <span className="subtle">· 마우스를 올리면 파일에 써야 할 영문 머리글이 보입니다</span></div>
+                <div className="row" style={{ flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                  {COLUMNS.map(([k, label, req]) => {
+                    const miss = preview?.headers && req && !headers.includes(k)
+                    return <span key={k} className={`chip${miss ? ' miss' : ''}`} title={k}>{miss && <Icon name="warn" size={12} />}{label}{!req && <em>선택</em>}{miss && <em>찾지 못함</em>}</span>
+                  })}
+                  <label className="row sm" style={{ gap: 8, marginLeft: 12 }}>
+                    <span className="muted">보고 연도</span>
+                    <span className="input" style={{ width: 84 }}><input type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="보고 연도" /></span>
+                  </label>
                 </div>
-                <label style={{ flex: 'none' }}>
-                  <div className="sm muted" style={{ marginBottom: 8 }}>보고 연도</div>
-                  <span className="input" style={{ width: 96 }}><input type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="보고 연도" /></span>
-                </label>
               </div>
             </div>
           </Panel>
@@ -177,7 +175,20 @@ export default function UploadPage() {
                 </div>
               </div>
             </Panel>
-            <Panel title="처리 현황" meta={<span className="sm muted" style={{ marginLeft: 'auto' }}>{Math.round((doneCount / steps.length) * 100)}%</span>}>
+            <Panel title="최근 업로드" grow meta={<span className="sm muted" style={{ marginLeft: 'auto' }}>{batches.length}건</span>}>
+              <div style={{ padding: '4px 16px 8px' }}>
+                {batches.length === 0 && <div className="sm subtle" style={{ padding: '8px 0' }}>아직 올린 파일이 없습니다</div>}
+                {batches.slice(0, 4).map((b) => (
+                  <button type="button" key={b.id} className="link" style={{ display: 'block', width: '100%', padding: '6px 0', textAlign: 'left', fontWeight: b.id === batch?.id ? 600 : 400 }}
+                    onClick={() => { setBatchId(b.id); nav('/review') }}>
+                    <div className="ell sm" style={{ color: 'var(--text)' }}>{b.source_name}</div>
+                    <div className="cap12 muted" style={{ fontWeight: 400 }}>{num(b.line_count)}행 · {dateText(b.created_at)}</div>
+                  </button>
+                ))}
+              </div>
+            </Panel>
+          </div>
+          <Panel title="처리 현황" meta={<span className="sm muted" style={{ marginLeft: 'auto' }}>{Math.round((doneCount / steps.length) * 100)}%</span>}>
               <div className="pb" style={{ gap: 20 }}>
                 <div className="prog"><i style={{ width: `${(doneCount / steps.length) * 100}%`, background: stage === 'error' ? 'var(--danger)' : undefined }} /></div>
                 <div className="rail">
@@ -189,20 +200,7 @@ export default function UploadPage() {
                   ))}
                 </div>
               </div>
-              <div style={{ padding: '0 16px 8px', borderTop: '1px solid var(--border)' }}>
-                <div className="sm muted" style={{ padding: '12px 0 4px' }}>최근 업로드</div>
-                {batches.length === 0 && <div className="sm subtle" style={{ padding: '8px 0' }}>아직 올린 파일이 없습니다</div>}
-                {batches.slice(0, 4).map((b) => (
-                  <button type="button" key={b.id} className="row sm link" style={{ height: 32, width: '100%', fontWeight: b.id === batch?.id ? 600 : 400 }}
-                    onClick={() => { setBatchId(b.id); nav('/review') }}>
-                    <span className="ell" style={{ flex: 1, textAlign: 'left', color: 'var(--text)' }}>{b.source_name}</span>
-                    <span className="muted" style={{ fontWeight: 400 }}>{num(b.line_count)}행 · {dateText(b.created_at)}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="pf"><span>지난 업로드 {batches.length}건</span></div>
             </Panel>
-          </div>
         </div>
         <div style={{ flex: 'none' }}><Panel>
           <div className="ph" style={{ borderBottom: 0 }}><h2 className="h3">전체 흐름</h2></div>
