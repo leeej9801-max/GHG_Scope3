@@ -12,6 +12,7 @@ from app.evaluation.b1 import evaluate_b1
 from app.evaluation.b5 import evaluate_b5
 from app.evaluation.priority_kpi import evaluate_priority, summarize_seeds
 from app.evaluation.report import write_report
+from app.evaluation.store import save_run
 from app.matching.embedder import OllamaEmbedder
 from app.matching.match import match_lines
 from app.synthetic.generate import CATALOG, generate
@@ -68,6 +69,8 @@ def main(argv=None):
     parser.add_argument("--seeds", type=_seed_list, default=_seed_list("1-20"))
     parser.add_argument("--b1-seeds", type=_seed_list, default=[1])
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--save", action="store_true", help="평가 결과를 DB에 저장합니다")
+    parser.add_argument("--label", help="저장할 평가의 선택적 이름")
     parser.add_argument("--keiti", type=Path, default=os.getenv("KEITI_CSV"), required=os.getenv("KEITI_CSV") is None)
     parser.add_argument("--lci", type=Path, default=os.getenv("KR_LCI_CSV"), required=os.getenv("KR_LCI_CSV") is None)
     parser.add_argument("--useeio", type=Path, default=os.getenv("USEEIO_CSV"), required=os.getenv("USEEIO_CSV") is None)
@@ -110,6 +113,10 @@ def main(argv=None):
               "assumptions": json.loads((generated[args.seeds[0]] / "params.json").read_text(encoding="utf-8"))["assumptions"]}
     write_report(report, out)
     print(f"평가 보고서 작성: {out / 'report.md'}")
+    if args.save:
+        with psycopg.connect(conninfo()) as conn:
+            run_id = save_run(conn, report, args.label)
+        print(f"평가 기록 ID: {run_id}")
 
 
 if __name__ == "__main__":
