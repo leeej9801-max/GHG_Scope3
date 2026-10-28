@@ -64,3 +64,6 @@
 | 2026-10-27 | T-13 기획 | Claude Code | 검토 화면 시안(아티팩트, 행→모달·구역 나열) 사용자 확인. LCI-Match와 통합 비용 견적(A +4~6일, B +1.5~2.5일, C +0.3~0.5일, 추정) → 사용자 결정 C안 지금·B안 MVP 뒤, ADR 0006 | T-13 지시문 전 |
 | 2026-10-27 | T-13·T-17 | Claude Code | 지시문 작성·디스패치. T-13 워크트리에 LCI-Match 프론트 뼈대 복사·npm install(lint·build 통과), T-17 워크트리에 접근 가능한 Python으로 .venv 생성·평가 샘플 픽스처. w4에 pane 2개(p5 T-13, p6 T-17), gpt-6-luna high, network_access=true. 이번부터 작업자가 시험 직접 실행 | 진행 중 |
 | 2026-10-27 | T-13 재설계 | Claude Code | 사용자 화면 확인: 흐름 설계 없음, MVP 미달 판정. 오케스트레이터 1차 손질(b1d1da9) 뒤 재설계 결정 → ADR 0007(공급사 자료 별도 화면·자동 연결 품번→품목명→회사 단위, 점검·확정 화면 제거, 일괄 검토 완료). T-13 병합 보류 | 원인 분류: b 지시문과 다름이 아니라 d 오케스트레이터 오류(화면 흐름 설계 없이 지시문 작성) |
+
+| 2026-10-28 | 인수인계 | Claude Code | 새 오케스트레이터 세션 267d94c2-f3c8-48f5-b4d1-4b11a89e7b2e. 사용자 승인으로 T-17 main 병합(--no-ff, 218132f), 시험 107개 통과(ghg_test), 본 DB에 0006 적용(적용 1·건너뜀 5). T-17 워크트리 등록 해제(폴더는 프로세스가 잡아 남음) | 완료 |
+| 2026-10-28 | 화면 재설계 | Claude Code | 사용자가 외부 시안(design-flow-harness preview.html·design-rules.md) 전달. ADR 0008: 시안을 화면 기준으로, LCI-Match·food_system 기준 정리 생략, 화면 용어 협력사. 시안에 화면 이동을 붙여 클릭 가능한 시안 게시(https://claude.ai/artifact/RdajammfvffCcMzCo4hpc4) | 사용자 확인 대기. 미설계: 구매 행 고르기 창, 자료 올리기 창·양식 열, 내보내기 메뉴 |
