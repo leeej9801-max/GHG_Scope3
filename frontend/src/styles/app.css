@@ -90,15 +90,15 @@ tbody tr.click{cursor:pointer}tbody tr.click:hover td{background:var(--sunken)}t
 .cols.up{grid-template-columns:minmax(0,1fr) 300px 300px}
 @media (max-width:1400px){.cols.up{grid-template-columns:minmax(0,1fr) 300px}.cols.up>:first-child{grid-row:span 2}}
 .flow{list-style:none;margin:0;padding:20px 16px;display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
-.flow li{display:flex;flex-direction:column;gap:4px;min-width:0}
-.flow-top{display:flex;align-items:center;margin-bottom:8px}
-.flow-ic{width:40px;height:40px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--sunken);color:var(--muted)}
-.flow li.on .flow-ic{background:var(--primary-soft);color:var(--primary)}
-.flow-line{flex:1;height:1px;margin:0 -8px 0 8px;background:var(--border-strong)}
+.flow li{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;min-width:0;padding:8px 0 4px;border-radius:10px;cursor:default}
+.flow-top{display:flex;justify-content:center;margin-bottom:8px}
+.flow-ic{width:40px;height:40px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--sunken);color:var(--muted);transition:background .12s,color .12s}
+.flow li.on .flow-ic,.flow li:hover .flow-ic{background:var(--primary-soft);color:var(--primary)}
+.flow-line{position:absolute;top:28px;left:calc(50% + 28px);width:calc(100% - 40px);height:1px;background:var(--border-strong)}
 .flow-who{font-size:12px;color:var(--primary);font-weight:500}
 .flow p{margin:2px 0 6px;font-size:13px;line-height:18px;color:var(--muted)}.flow p span,.flow b{display:block;white-space:nowrap}.flow-out{white-space:nowrap}
 .flow{padding-top:4px}
-.flow-out{margin-top:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text);padding:4px 8px;border-radius:6px;background:var(--sunken);width:fit-content}
+.flow-out{margin-top:auto;display:flex;justify-content:center;align-items:center;gap:6px;font-size:12px;color:var(--text);padding:4px 8px;border-radius:6px;background:var(--sunken);width:fit-content}
 .stack{display:flex;flex-direction:column;gap:16px;min-height:0}
 .chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;background:var(--surface)}
 .chip em{font-style:normal;font-size:11px;color:var(--subtle)}.chip.miss{border-color:var(--danger-soft);background:var(--danger-soft);color:var(--danger)}
