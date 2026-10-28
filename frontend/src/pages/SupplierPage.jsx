@@ -10,6 +10,24 @@ import { asLines, num, saveBlob } from '@/lib/format'
 
 const dateOnly = (iso) => String(iso ?? '').slice(0, 10)
 
+// 요청 우선도 읽는 법. 서버 가정값(priority.py)을 옮겨 적은 것이라 서버 값이 바뀌면 같이 고친다
+const PRIORITY_ROWS = [['구매액 추정', 1, '1.0'], ['평균 계수', 2, '0.5'], ['회사 자료', 3, '0.2'], ['협력사 실측', 4, '0']]
+function PriorityKey() {
+  return (
+    <div className="pkey">
+      <div className="pkey-head">클수록 먼저 요청 <span>(배출량이 아닙니다)</span></div>
+      <div className="pkey-eq"><b>추정 배출량</b><i>×</i><b>불확실도</b><i>=</i><b className="on">요청 우선도</b></div>
+      {PRIORITY_ROWS.map(([label, level, weight]) => (
+        <div key={label} className="pkey-row">
+          <span className="lv" aria-hidden="true">{[1, 2, 3, 4].map((n) => <i key={n} className={n <= level ? 'f' : ''} />)}</span>
+          <span>{label}</span><b>×{weight}</b>
+        </div>
+      ))}
+      <div className="pkey-note">가스·특수 소재는 한 번 더 ×2</div>
+    </div>
+  )
+}
+
 export default function SupplierPage() {
   const { batch, loaded } = useApp()
   if (loaded && !batch) return <Navigate to="/upload" replace />
@@ -138,7 +156,7 @@ function SupplierBody({ batch }) {
               <div className="scroll" style={{ position: 'relative' }}><table className="fx">
                 <colgroup><col style={{ width: '9%' }} /><col style={{ width: '14%' }} /><col style={{ width: '26%' }} /><col style={{ width: '21%' }} /><col style={{ width: '30%' }} /></colgroup>
                 <thead><tr><th className="num">순위</th><th>협력사</th><th>상태</th>
-                  <th className="num hl" style={{ overflow: 'visible' }}>{order === 'tool' ? <>요청 우선도<Hint>배출량이 아니라 <b>먼저 자료를 받을 순서를 정하는 상대 점수</b>입니다. 이 협력사 행의 추정 배출량에 정확도가 낮은 정도를 곱해 더했습니다. 구매액 추정 1.0 → 평균 계수 0.5 → 회사 자료 0.2 → 협력사 실측 0, 가스·특수 소재는 2배로 가정했습니다. 클수록 먼저 요청하세요.</Hint></> : '구매액'}</th><th className="num">미제출 사유</th></tr></thead>
+                  <th className="num hl" style={{ overflow: 'visible' }}>{order === 'tool' ? <>요청 우선도<Hint><PriorityKey /></Hint></> : '구매액'}</th><th className="num">미제출 사유</th></tr></thead>
                 <tbody>{suppliers.map((s, i) => (
                   <tr key={s.supplier_id}>
                     <td className="num muted">{i + 1}</td><td>{s.supplier_id}</td>

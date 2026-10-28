@@ -134,3 +134,13 @@ table.fx td,table.fx th{overflow:hidden;text-overflow:ellipsis}
 .hint:hover,.hint:focus{color:var(--primary)}
 .hint-tip{display:none;position:absolute;top:100%;right:-8px;margin-top:6px;width:300px;padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 16px rgba(17,24,39,.12);font-size:13px;line-height:18px;font-weight:400;color:var(--muted);text-align:left;white-space:normal;z-index:60}
 .hint:hover .hint-tip,.hint:focus .hint-tip{display:block}
+.hint-tip:has(.pkey){width:268px}
+.pkey{display:flex;flex-direction:column;gap:8px;color:var(--text)}
+.pkey-head{font-weight:600}.pkey-head span{font-weight:400;color:var(--muted)}
+.pkey-eq{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pkey-eq b{padding:2px 8px;border-radius:4px;background:var(--sunken);font-weight:600;font-size:12px}
+.pkey-eq b.on{background:var(--primary-soft);color:var(--primary)}
+.pkey-eq i{font-style:normal;color:var(--muted)}
+.pkey-row{display:flex;align-items:center;gap:8px}
+.pkey-row .lv{margin-right:0}.pkey-row span:nth-child(2){flex:1}.pkey-row b{font-variant-numeric:tabular-nums}
+.pkey-note{color:var(--muted);font-size:12px;padding-top:6px;border-top:1px solid var(--border)}
