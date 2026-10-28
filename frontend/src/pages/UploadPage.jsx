@@ -16,6 +16,15 @@ const BOM = String.fromCharCode(0xfeff)
 const BOM_RE = new RegExp('^' + BOM)
 const TEMPLATE = `${COLUMNS.map(([k]) => k).join(',')}\n`
 
+// 전체 흐름 안내. 누가 하는지(AI 후보·코드 계산·사람 결정)를 같이 보인다
+const FLOW = [
+  ['upload', '구매 내역 올리기', '사람', '구매 품목·수량·금액·협력사가 든 파일을 올립니다', '행 목록'],
+  ['search', '계수 찾기·계산', 'AI 후보 · 코드 계산', 'AI가 품목명에 맞는 배출계수 후보를 찾고, 계산은 코드가 합니다', '행마다 배출량·계산 방법·경고'],
+  ['table', '검토', '사람', '후보와 형태를 고르고 경고를 확인해 행을 검토 완료로 바꿉니다', '검토 완료 행'],
+  ['building', '협력사 자료', '사람 · 코드 연결', '요청 우선도가 높은 협력사부터 자료를 받아 올리면 해당 행이 다시 계산됩니다', '더 정확한 계산 방법'],
+  ['lock', '확정·내보내기', '사람', '남은 문제를 확인하고 확정합니다. 확정 뒤에는 바뀌지 않습니다', '엑셀·JSON 보고 자료'],
+]
+
 // 간단한 CSV 읽기(따옴표 처리 포함). 미리보기와 열 확인에만 쓴다
 function parseCsv(text) {
   const rows = []
@@ -58,6 +67,13 @@ export default function UploadPage() {
     } else setPreview({ skipped: true })
   }
 
+  const loadSample = async () => {
+    try {
+      const res = await fetch('/sample-purchases.csv')
+      pick(new File([await res.blob()], 'sample-purchases.csv', { type: 'text/csv' }))
+    } catch (e) { setError(e); setStage('error') }
+  }
+
   const headers = preview?.headers ?? []
   const missing = preview?.headers ? COLUMNS.filter(([k, , req]) => req && !headers.includes(k)) : []
   const busy = stage === 'upload' || stage === 'run'
@@ -95,7 +111,7 @@ export default function UploadPage() {
       </Toolbar>
       <div className="body">
         <ErrorNotice error={stage === 'error' ? error : null} />
-        <div className="cols" style={{ gridTemplateColumns: '1fr 360px' }}>
+        <div className="cols" style={{ gridTemplateColumns: '1fr 360px', flex: 'none' }}>
           <Panel title="파일 올리기" meta={<span className="sm subtle" style={{ marginLeft: 'auto' }}>xlsx · csv · 최대 5MB</span>}>
             <div className="pb">
               <div className={`drop${over ? ' over' : ''}`}
@@ -128,19 +144,21 @@ export default function UploadPage() {
                 )}
                 <input ref={input} type="file" accept=".csv,.xlsx" hidden onChange={(e) => { pick(e.target.files[0]); e.target.value = '' }} />
               </div>
-              <div>
-                <div className="sm muted" style={{ marginBottom: 8 }}>읽는 열 <span className="subtle">· 마우스를 올리면 파일에 써야 할 영문 머리글이 보입니다</span></div>
-                <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-                  {COLUMNS.map(([k, label, req]) => {
-                    const miss = preview?.headers && req && !headers.includes(k)
-                    return <span key={k} className={`chip${miss ? ' miss' : ''}`} title={k}>{miss && <Icon name="warn" size={12} />}{label}{!req && <em>선택</em>}{miss && <em>찾지 못함</em>}</span>
-                  })}
+              <div className="row" style={{ gap: 24, alignItems: 'flex-end' }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="sm muted" style={{ marginBottom: 8 }}>읽는 열 <span className="subtle">· 마우스를 올리면 파일에 써야 할 영문 머리글이 보입니다</span></div>
+                  <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+                    {COLUMNS.map(([k, label, req]) => {
+                      const miss = preview?.headers && req && !headers.includes(k)
+                      return <span key={k} className={`chip${miss ? ' miss' : ''}`} title={k}>{miss && <Icon name="warn" size={12} />}{label}{!req && <em>선택</em>}{miss && <em>찾지 못함</em>}</span>
+                    })}
+                  </div>
                 </div>
+                <label style={{ flex: 'none' }}>
+                  <div className="sm muted" style={{ marginBottom: 8 }}>보고 연도</div>
+                  <span className="input" style={{ width: 96 }}><input type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="보고 연도" /></span>
+                </label>
               </div>
-              <label className="row sm" style={{ gap: 8 }}>
-                <span className="muted">보고 연도</span>
-                <span className="input" style={{ width: 96 }}><input type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="보고 연도" /></span>
-              </label>
             </div>
           </Panel>
           <div className="stack">
@@ -150,6 +168,11 @@ export default function UploadPage() {
                   <span className="ic"><Icon name="file" size={18} /></span>
                   <div style={{ flex: 1 }}><b className="sm">빈 양식</b><div className="cap12 muted">필수 열 이름이 들어 있는 CSV</div></div>
                   <button type="button" className="btn sm" onClick={() => saveBlob(new Blob([BOM + TEMPLATE], { type: 'text/csv' }), 'purchase-template.csv')}><Icon name="download" size={14} />받기</button>
+                </div>
+                <div className="dl">
+                  <span className="ic"><Icon name="flask" size={18} /></span>
+                  <div style={{ flex: 1 }}><b className="sm">샘플로 바로 해 보기</b><div className="cap12 muted">반도체 공정 가상 구매 13행</div></div>
+                  <button type="button" className="btn sm" disabled={busy} onClick={loadSample}>샘플로 시작</button>
                 </div>
               </div>
             </Panel>
@@ -180,6 +203,19 @@ export default function UploadPage() {
             </Panel>
           </div>
         </div>
+        <div style={{ flex: 'none' }}><Panel title="전체 흐름" meta={<span className="sm muted" style={{ marginLeft: 'auto' }}>AI는 후보를 내고, 계산은 코드가, 결정은 사람이 합니다</span>}>
+          <ol className="flow">
+            {FLOW.map(([icon, title, who, text, out], i) => (
+              <li key={title} className={i === 0 ? 'on' : ''}>
+                <div className="flow-top"><span className="flow-ic"><Icon name={icon} size={20} /></span>{i < FLOW.length - 1 && <span className="flow-line" />}</div>
+                <b>{i + 1}. {title}</b>
+                <span className="flow-who">{who}</span>
+                <p>{text}</p>
+                <div className="flow-out"><Icon name="arrow" size={12} />{out}</div>
+              </li>
+            ))}
+          </ol>
+        </Panel></div>
       </div>
     </>
   )
