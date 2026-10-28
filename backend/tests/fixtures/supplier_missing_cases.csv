@@ -1,0 +1,5 @@
+line_id,item_name,quantity,unit,amount,currency,supplier_id,period
+N1,N 품목,1,kg,100,KRW,NO-DATA,2024-01
+B1,B 품목,1,kg,10,USD,BLOCK,2024-01
+B2,B 품목,1,kg,30,KRW,BLOCK,2024-01
+P1,P 품목,1,kg,500,KRW,PRODUCT,2024-01
