@@ -41,5 +41,17 @@ def test_arms_run_with_fake_embedder():
         def embed(self, texts):
             return [[1.0 if i == len(t) % 3 else 0.0 for i in range(3)] for t in texts]
     report = e4.run(Fake())
-    assert set(report["eval"]) == {"A_규칙", "B_임베딩만", "C_임베딩+필드"}
+    assert set(report["eval"]) == {"A_규칙", "B_임베딩만", "C_임베딩+필드", "D_임베딩+dev사례"}
     assert report["eval"]["A_규칙"]["n"] == 15
+
+
+def test_arm_d_support_excludes_self_and_eval():
+    class Echo:  # 같은 글자수면 같은 벡터: 자기 자신이 지지 집합에 있으면 항상 자기 유형을 맞힌다
+        def embed(self, texts):
+            return [[1.0 if i == len(t) % 7 else 0.0 for i in range(7)] for t in texts]
+    cases = e4.load_cases()
+    dev = [c for c in cases if c["split"] == "dev"]
+    support_ids = {c["id"] for c in dev if e4._support_type(c)}
+    assert all(c["split"] == "dev" for c in dev)
+    assert "23" not in support_ids  # scope12는 지지 집합에서 제외
+    assert len(e4.arm_d(dev, Echo(), dev)) == len(dev)
