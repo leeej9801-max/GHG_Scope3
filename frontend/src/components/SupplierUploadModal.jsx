@@ -22,7 +22,10 @@ export default function SupplierUploadModal({ reportYear, onDone, close }) {
     try {
       const form = new FormData()
       form.append('file', file); form.append('report_year', String(reportYear))
-      setResult((await api.post('/supplier-data/upload', form)).data); setStage('done'); await onDone()
+      const { data } = await api.post('/supplier-data/upload', form)
+      setResult(data)
+      for (const batchId of data.batch_ids) await api.post(`/batches/${batchId}/run`)
+      await onDone(); setStage('done')
     } catch (e) { setError(e); setStage('error') }
   }
   const template = async () => {

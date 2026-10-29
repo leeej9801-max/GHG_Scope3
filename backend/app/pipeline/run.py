@@ -58,6 +58,7 @@ def _calculate(conn, line, review, decision, factor, report_year, price_index=No
     if method == "supplier_specific":
         data = conn.execute("SELECT payload FROM line_input WHERE purchase_line_id=%s AND kind='pcf'", (line["id"],)).fetchone()[0]
         result = calc_supplier_specific(float(line["quantity"]), line["unit"], float(data["kgco2e"]), data["unit"])
+        factor = {**data, "id": None}
     elif method == "average_data":
         result = calc_average_data(float(line["quantity"]), line["unit"], float(factor["kgco2e"]), factor["unit"])
     elif method == "hybrid":
@@ -65,6 +66,7 @@ def _calculate(conn, line, review, decision, factor, report_year, price_index=No
         materials = [Activity(**x) for x in payload.get("materials", [])]
         upstream = [Activity(**x) for x in payload.get("other_upstream", [])]
         result = calc_hybrid(payload.get("scope12_allocated_kgco2e"), materials, upstream)
+        factor = None
     elif method == "spend_based":
         if not review["naics_code"]:
             return None
@@ -79,7 +81,7 @@ def _calculate(conn, line, review, decision, factor, report_year, price_index=No
     dqi = score_dqi(factor, method, False if method == "average_data" else None, report_year,
                     completeness="좋음" if result.complete else "정보 필요")
     conn.execute("INSERT INTO calc_line (purchase_line_id,method,activity_value,activity_unit,factor_id,kgco2e,dqi,assumptions) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
-                 (line["id"], method, line.get("quantity") if method == "average_data" else line.get("amount"), line.get("unit"), factor.get("id") if factor else None, result.kgco2e, Jsonb(dqi), Jsonb({"inputs":result.inputs,"assumptions":result.assumptions,"complete":result.complete,"missing":result.missing,"formula":result.formula})))
+                 (line["id"], method, line.get("quantity") if method in {"average_data", "supplier_specific"} else line.get("amount"), line.get("unit"), factor.get("id") if factor else None, result.kgco2e, Jsonb(dqi), Jsonb({"inputs":result.inputs,"assumptions":result.assumptions,"complete":result.complete,"missing":result.missing,"formula":result.formula})))
     _evidence(conn, line["id"], "calc", {"method":method,"formula":result.formula,"inputs":result.inputs,"assumptions":result.assumptions,"complete":result.complete,"missing":result.missing})
     return result
 

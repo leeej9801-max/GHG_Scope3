@@ -4,6 +4,7 @@ from typing import Literal
 
 import psycopg
 from fastapi import APIRouter, HTTPException
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import StreamingResponse
 from app.db.connection import conninfo
 from app.export.collect import collect_batch
@@ -26,7 +27,7 @@ def export_batch(batch_id: int, package: Literal["report", "verifier", "next"],
         raise HTTPException(status_code=503, detail="database unavailable") from exc
     if data is None:
         raise HTTPException(status_code=404, detail="batch not found")
-    sheets = BUILDERS[package](data)
+    sheets = jsonable_encoder(BUILDERS[package](data))
     if format == "json":
         return sheets
     if format == "csv":

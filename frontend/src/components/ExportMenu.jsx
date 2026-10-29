@@ -4,7 +4,7 @@ import { ErrorNotice, Icon, Seg } from '@/components/ui'
 import { saveBlob } from '@/lib/format'
 import { PACKAGES } from '@/lib/terms'
 
-// 검토 화면 [내보내기 ▾]에서 여는 작은 창. 꾸러미 3종 × 형식 2종
+// 검토 화면 [내보내기 ▾]에서 여는 작은 창. 꾸러미 3종 × 형식 3종
 export default function ExportMenu({ batchId, close }) {
   const [pkg, setPkg] = useState('report')
   const [format, setFormat] = useState('xlsx')
@@ -15,7 +15,7 @@ export default function ExportMenu({ batchId, close }) {
     setBusy(true); setError(null)
     try {
       const { data } = await api.get(`/batches/${batchId}/export`, { params: { package: pkg, format }, responseType: 'blob' })
-      saveBlob(data, `${pkg}.${format}`)
+      saveBlob(data, `${pkg}.${format === 'csv' ? 'zip' : format}`)
       close()
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
@@ -33,7 +33,7 @@ export default function ExportMenu({ batchId, close }) {
         ))}
         <div style={{ padding: '12px 16px' }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', marginBottom: 8 }}>형식</div>
-          <Seg items={[{ key: 'xlsx', label: '엑셀 (.xlsx)' }, { key: 'json', label: 'JSON' }]} value={format} onChange={setFormat} />
+          <Seg items={[{ key: 'xlsx', label: '엑셀 (.xlsx)' }, { key: 'csv', label: 'CSV (.zip)' }, { key: 'json', label: 'JSON' }]} value={format} onChange={setFormat} />
         </div>
         {error && <div style={{ padding: '0 16px 12px' }}><ErrorNotice error={error} /></div>}
         <div className="pf" style={{ justifyContent: 'flex-end', gap: 8 }}>
