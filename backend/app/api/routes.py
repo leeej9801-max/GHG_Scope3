@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+import httpx
 import psycopg
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
@@ -13,6 +14,7 @@ from app.db.connection import conninfo
 from app.pipeline import confirm, review, run
 from app.pipeline.forms import form_check
 from app.matching.embedder import OllamaEmbedder
+from app.matching.naics_search import search_naics
 from openpyxl import load_workbook
 
 router = APIRouter()
@@ -189,7 +191,10 @@ def select_naics(line_id: int, body: NaicsBody): return _call(review.choose_naic
 
 @router.get("/naics/search")
 def search_naics(q: str):
-    return _call(lambda conn: [{"naics_code":r[0],"title":r[1]} for r in conn.execute("SELECT naics_code,title FROM spend_factor WHERE title ILIKE %s ORDER BY title LIMIT 20",(f"%{q}%",))])
+    try:
+        return _call(lambda conn: search_naics(conn,OllamaEmbedder(),q))
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503,detail="한글 검색에 쓰는 임베딩 서버에 연결하지 못했습니다. 영어로 검색하거나 잠시 뒤 다시 시도하세요.") from exc
 
 @router.post("/lines/{line_id}/supplier-input")
 def supplier_input(line_id: int, body: SupplierBody): return _call(review.input_supplier,line_id,body.kind,body.payload)
