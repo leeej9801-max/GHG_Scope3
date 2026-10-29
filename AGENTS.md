@@ -91,7 +91,7 @@ herdr는 설치 직후 열려 있던 셸의 PATH에 없을 수 있다. 그럴 �
 herdr workspace create --cwd C:\dev\ghg\GHG_Scope3-wt\T-xx --label T-xx --focus
 
 # 구현 2) 그 패널에 Codex 시작. 쓰기는 워크트리 안으로 제한. 모델은 -m으로 명시
-herdr agent start codex-T-xx --kind codex --pane <pane_id> --timeout 90000 -- -m gpt-6-luna -s workspace-write -c model_reasoning_effort="medium"
+herdr agent start codex-T-xx --kind codex --pane <pane_id> --timeout 90000 -- -m gpt-6.1-sol -s workspace-write -c model_reasoning_effort="medium"
 
 # 구현 3) 지시문 전달. --wait는 idle/done/blocked 중 하나가 될 때까지 기다린다
 herdr agent prompt codex-T-xx "docs/tasks/T-xx_지시문.md를 읽고 수행한 뒤 docs/tasks/T-xx_요청서.md를 써라" --wait --timeout 1800000
@@ -110,7 +110,7 @@ agy -p "docs/tasks/T-xx_지시문.md의 완료 조건 기준으로 task/T-xx 브
 codex exec review
 ```
 
-- 모델은 `-m`으로 명시한다. 사용자 전역 설정(`~/.codex/config.toml`)의 `gpt-5.5`는 현재 모델 목록(`codex debug models`)에 없어 ChatGPT 계정에서 400 오류가 난다 (2026-10-26 확인). 목록에 있는 모델은 `gpt-6-luna`, `gpt-5.6-terra`, `gpt-5.6-luna`이다.
+- 모델은 `-m`으로 명시한다. 사용자 전역 설정(`~/.codex/config.toml`)의 `gpt-5.5`는 현재 모델 목록(`codex debug models`)에 없어 ChatGPT 계정에서 400 오류가 난다 (2026-10-26 확인). 목록에 있는 모델은 `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-luna`이다 (2026-10-29 사용자 지정: 구현은 `gpt-6.1-sol` 사용).
 - `agy` 1.4.7 (2026-10-26 확인). 설치 경로 `C:\Users\leeej\AppData\Local\agy\bin\agy.exe`. 설치 직후 열려 있던 세션은 PATH를 못 읽으므로 새 세션이나 `$env:Path` 갱신이 필요하다.
   - 모델은 `--model`로 명시한다. 교차 리뷰의 목적상 Claude 계열이 아닌 `gemini-4-argon-medium`을 쓴다. 목록은 `agy models`.
   - `--mode plan`을 쓴다. 단 plan 모드는 **읽기 전용이 아니다**: 파일 생성이 권한 요청 없이 실행됐다 (2026-10-26 확인, 대화형 패널). 셸 명령은 권한을 묻는다. 헤드리스 `-p`에서 셸 명령이 어떻게 처리되는지는 `확인 필요`다. 리뷰어의 쓰기 금지는 plan 모드가 아니라 지시문 규칙과 리뷰 후 `git status` 확인으로 지킨다.
