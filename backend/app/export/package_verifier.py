@@ -18,7 +18,9 @@ def build_verifier(data):
                         "kgCO2e": row["kgco2e"], "계산식": (row.get("assumptions") or {}).get("formula"),
                         **{f"DQI {dimension}": (row.get("dqi") or {}).get(dimension, {}).get("grade")
                            for dimension in ("시간", "지리", "기술", "완전성", "신뢰성")},
-                        "상태": row["status"], "검토자": row["reviewed_by"], "검토 시각": row["reviewed_at"], "입력 해시": row["line_hash"]})
+                        "상태": row["status"], "검토자": row["reviewed_by"], "검토 시각": row["reviewed_at"], "입력 해시": row["line_hash"],
+                        "미제출 사유": row.get("missing_reason"), "사유 기록자": row.get("missing_reason_by"),
+                        "사유 기록 시각": row.get("missing_reason_at"), "사유 출처": row.get("missing_reason_source")})
         assumptions = row.get("assumptions") or {}
         inputs = assumptions.get("inputs") or {}
         formula_ready = row.get("method") in {"average_data", "supplier_specific"} and row.get("quantity") is not None and row.get("factor_kgco2e") is not None

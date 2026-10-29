@@ -23,7 +23,7 @@ def decide_status(value: StatusInput) -> str:
         return EXCLUDED_ERROR
     if value.judgment == "matched" and value.needs_form:
         return NEEDS_FORM
-    if value.judgment == "none":
+    if value.judgment == "none" and value.method not in {"supplier_specific", "hybrid"}:
         if value.amount is None:
             return EXCLUDED_ERROR
         if not value.naics_code:

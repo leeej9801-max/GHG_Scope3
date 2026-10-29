@@ -31,20 +31,22 @@ def collect_batch(conn, batch_id: int) -> BatchData | None:
         "COALESCE(f.version,sf.version,pcf.payload->>'version'),COALESCE(f.unit,CASE WHEN c.method='spend_based' THEN 'USD' END,pcf.payload->>'unit'),"
         "COALESCE(f.kgco2e,sf.kgco2e_per_usd,(pcf.payload->>'kgco2e')::double precision),"
         "COALESCE(f.reference_year,sf.usd_year,CASE WHEN pcf.payload->>'reference_year' ~ '^[0-9]{4}$' THEN (pcf.payload->>'reference_year')::integer END),f.geography,"
-        "mc.judgment,mc.path,mc.confidence,mc.candidates "
+        "mc.judgment,mc.path,mc.confidence,mc.candidates,mr.reason,mr.recorded_by,mr.recorded_at,mr.source "
         "FROM purchase_line p JOIN line_review r ON r.purchase_line_id=p.id "
         "LEFT JOIN LATERAL (SELECT * FROM calc_line WHERE purchase_line_id=p.id ORDER BY id DESC LIMIT 1) c ON true "
-        "LEFT JOIN factor f ON f.id=COALESCE(c.factor_id,r.selected_factor_id) "
+        "LEFT JOIN factor f ON f.id=COALESCE(c.factor_id,r.selected_factor_id) AND (c.method='average_data' OR c.method IS NULL) "
         "LEFT JOIN LATERAL (SELECT source,version,title,kgco2e_per_usd,usd_year FROM spend_factor WHERE naics_code=r.naics_code ORDER BY id DESC LIMIT 1) sf ON c.method='spend_based' "
         "LEFT JOIN LATERAL (SELECT payload FROM line_input WHERE purchase_line_id=p.id AND kind='pcf') pcf ON c.method='supplier_specific' "
         "LEFT JOIN LATERAL (SELECT payload->>'judgment' judgment,payload->>'path' path,payload->>'confidence' confidence,payload->'candidates' candidates FROM evidence WHERE purchase_line_id=p.id AND kind='match' ORDER BY id DESC LIMIT 1) mc ON true "
-        "WHERE p.batch_id=%s ORDER BY p.id", (batch_id,)
+        "LEFT JOIN supplier_missing_reason mr ON mr.supplier_id=p.supplier AND mr.report_year=%s "
+        "WHERE p.batch_id=%s ORDER BY p.id", (batch["report_year"], batch_id)
     ).fetchall()
     fields = ("id", "line_ref", "item_name", "quantity", "unit", "amount", "currency", "supplier", "period",
               "status", "selected_factor_id", "form_text", "naics_code", "reviewed_by", "reviewed_at",
               "method", "activity_value", "activity_unit", "kgco2e", "dqi", "assumptions", "factor_id",
               "factor_name", "factor_source", "factor_version", "factor_unit", "factor_kgco2e",
-              "factor_reference_year", "factor_geography", "match_judgment", "match_path", "match_confidence", "match_candidates")
+              "factor_reference_year", "factor_geography", "match_judgment", "match_path", "match_confidence", "match_candidates",
+              "missing_reason", "missing_reason_by", "missing_reason_at", "missing_reason_source")
     rows = [dict(zip(fields, row)) for row in raw_rows]
     line_ids = [row["id"] for row in rows]
     for row in rows:
