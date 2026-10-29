@@ -1,0 +1,22 @@
+set,query,factor_name,role
+scc,산소,산소,product
+scc,질소,질소,product
+scc,수소,수소,product
+scc,아르곤,아르곤,product
+scc,유리,강화유리,product
+scc,유리,유리면,product
+scc,유리,판유리,product
+scc,알루미늄,알루미늄 박,product
+scc,알루미늄,알루미늄 판,product
+scc,알루미늄,"알루미늄 빌렛(A6061, A6063)",product
+scc,알루미늄,알루미늄주괴(재활용원료),product
+scc,알루미늄,알루미늄칩(재활용원료),product
+scc,알루미늄,알루미늄화성박,product
+scc,구리,구리,product
+scc,HDPE,고밀도 폴리에틸렌,product
+scc,HDPE,고밀도 폴리에틸렌 필름 원지,product
+scc,인쇄회로기판,경성 인쇄회로기판,product
+scc,인쇄회로기판,연성 인쇄회로기판,product
+unit,암모니아,ammonia,unit_mismatch
+unit,SF6,SF6 생산,unit_mismatch
+unit,실리콘 카바이드,silicon carbide 생산,unit_mismatch
