@@ -8,7 +8,7 @@ import { Toolbar } from '@/components/Shell'
 import { Cb, Empty, ErrorNotice, Icon, Panel, Seg, Tag } from '@/components/ui'
 import { useApp } from '@/lib/useApp'
 import { asLines, calcOf, num, tonnes } from '@/lib/format'
-import { METHODS, METHOD_ORDER, STATUS, RULES, term } from '@/lib/terms'
+import { CATEGORIES, METHODS, METHOD_ORDER, STATUS, RULES, term } from '@/lib/terms'
 
 const PAGE = 50
 const FILTER_STATUS = { form: ['needs_form', 'needs_naics'], review: ['needs_review'], done: ['reviewed'], excluded: ['excluded_error'] }
@@ -173,7 +173,8 @@ function ReviewBody({ batch }) {
                       <tr key={l.id} className={`click${selected.has(l.id) ? ' sel' : ''}`} onClick={() => setOpen(view.indexOf(l))}>
                         <td><Cb on={selected.has(l.id)} onClick={() => toggle(l.id)} label={`${l.item_name} 선택`} /></td>
                         <td className="num muted">{pg * PAGE + i + 1}</td>
-                        <td className="ell" title={l.item_name}>{l.item_name}</td>
+                        <td className="ell" title={l.classification?.reason ?? l.item_name}>{l.item_name}
+                          {l.classification && <div className="cap12 muted">{CATEGORIES[l.classification.category]}{l.status === 'excluded_category' ? '로 분류됨, 계산 대상 아님' : ''}</div>}</td>
                         <td>{l.supplier ?? '—'}</td>
                         <td className="num">{num(l.amount)}{l.currency && l.currency !== 'KRW' ? <span className="subtle"> {l.currency}</span> : null}</td>
                         <td>{m ? <><Level level={m.level} />{m.label}</> : <span className="subtle">계산 전</span>}</td>

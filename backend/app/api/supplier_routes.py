@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from app.api.routes import MAX_UPLOAD_BYTES, _call
 from app.pipeline import supplier
+from app.pipeline import classification
 
 router=APIRouter()
 
@@ -19,6 +20,26 @@ class MissingBody(BaseModel):
     report_year: int
     reason: str
     user: str
+
+
+class TransportInput(BaseModel):
+    supplier_id: str
+    transport_party: str = ""
+    cost_payer: str = ""
+
+
+class TransportBody(BaseModel):
+    suppliers: list[TransportInput]
+
+
+@router.get("/batches/{batch_id}/supplier-transport")
+def get_transport(batch_id: int):
+    return _call(classification.list_transport, batch_id)
+
+
+@router.post("/batches/{batch_id}/supplier-transport")
+def set_transport(batch_id: int, body: TransportBody):
+    return _call(classification.save_transport, batch_id, [row.model_dump() for row in body.suppliers])
 
 
 @router.post("/supplier-data/upload")

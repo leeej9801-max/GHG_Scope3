@@ -4,6 +4,7 @@ import api from '@/api/client'
 import LinkRowsModal from '@/components/LinkRowsModal'
 import { Toolbar } from '@/components/Shell'
 import SupplierUploadModal from '@/components/SupplierUploadModal'
+import TransportModal from '@/components/TransportModal'
 import { Empty, ErrorNotice, Hint, Icon, Modal, Notice, Panel, Seg, Tag } from '@/components/ui'
 import { useApp } from '@/lib/useApp'
 import { asLines, num, saveBlob } from '@/lib/format'
@@ -50,6 +51,7 @@ function SupplierBody({ batch }) {
   const [lines, setLines] = useState([])
   const [bulk, setBulk] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [transport, setTransport] = useState(false)
 
   const year = batch.report_year
   const batchId = batch.id
@@ -117,6 +119,7 @@ function SupplierBody({ batch }) {
   return (
     <>
       <Toolbar title="협력사 자료" sub={`구매한 원자재·서비스 · ${year}년 · 받은 자료 ${num(data.length)}건 · 구매 행 ${num(linkedRows)}개 연결`}>
+        <button type="button" className="btn" onClick={() => setTransport(true)}>운송 정보·카테고리 분류</button>
         <button type="button" className="btn" onClick={() => setUpload(true)}><Icon name="upload" />자료 올리기</button>
         <button type="button" className="btn" onClick={exportNext}><Icon name="download" />협력사 요청 파일 내보내기</button>
       </Toolbar>
@@ -202,6 +205,8 @@ function SupplierBody({ batch }) {
         </Modal>
       )}
       {upload && <SupplierUploadModal reportYear={year} onDone={() => { refresh(); reload() }} close={() => setUpload(false)} />}
+      {transport && <TransportModal batchId={batchId} close={() => setTransport(false)}
+        onDone={async () => { setTransport(false); refresh(); await reload(); notify('카테고리 분류와 계산을 마쳤습니다') }} />}
       {linking && <LinkRowsModal item={linking} batchId={batchId} user={user} close={() => setLinking(null)}
         onDone={(n) => { setLinking(null); notify(`${n}행에 연결했습니다. 다시 계산했습니다`); refresh() }} />}
     </>

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import api from '@/api/client'
 import { ErrorNotice, Icon, Modal, Notice, Tag } from '@/components/ui'
 import { calcOf, num, tonnes } from '@/lib/format'
-import { BASIS, METHODS, RULES, SOURCES, STATUS, term } from '@/lib/terms'
+import { BASIS, CATEGORIES, METHODS, RULES, SOURCES, STATUS, term } from '@/lib/terms'
 
 // 방법을 고른 과정. 정확한 자료부터 찾아 내려가며, 처음 찾은 방법을 쓴다 (서버 판정과 같은 순서)
 function reasonSteps(line, method) {
@@ -105,6 +105,12 @@ function RowBody({ lines, index, setIndex, batchId, user, refresh, notify, close
       </>}>
       <div className="mb gap24" style={{ padding: 0 }}>
         <ErrorNotice error={error} />
+        {line.classification && <section><h3 className="h3">카테고리 분류</h3>
+          <dl className="kv"><dt>분류 결과</dt><dd>{CATEGORIES[line.classification.category]}
+            {line.status === 'excluded_category' && '로 분류됨, 계산 대상 아님'}</dd>
+          <dt>근거</dt><dd>{line.classification.reason}</dd></dl>
+          <Notice>키워드 규칙은 새 단어를 일반화하지 못합니다. 판단 불가 행은 분류에 필요한 입력을 확인하세요.</Notice>
+        </section>}
 
         {needsForm && (
           <section>

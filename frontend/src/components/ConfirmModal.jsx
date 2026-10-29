@@ -54,7 +54,7 @@ export default function ConfirmModal({ batch, lines, totalKg, user, onView, onDo
       )}
       {ready && (
         <dl className="kv">
-          <dt>확정 범위</dt><dd>구매한 원자재·서비스 · {batch.report_year}년 · {num(lines.length)}행 · {tonnes(totalKg)} t CO2e</dd>
+          <dt>확정 범위</dt><dd>구매한 원자재·서비스 · {batch.report_year}년 · {num(lines.filter((l) => l.status !== 'excluded_category').length)}행 · {tonnes(totalKg)} t CO2e</dd>
           <dt>확정하는 사람</dt><dd>{nameOk ? user : <span className="warn">왼쪽 아래에 담당자 이름을 입력하세요</span>}</dd>
         </dl>
       )}
