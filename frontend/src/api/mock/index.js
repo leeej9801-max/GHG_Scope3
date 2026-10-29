@@ -8,6 +8,7 @@ const calc = (method, kgco2e, formula, extra = {}) => ({ method, kgco2e, assumpt
 const cand = (factor_id, name, kgco2e, unit = 'kg') => ({ factor_id, name, source: 'keiti_2021', unit, kgco2e })
 const mk = (id, item_name, supplier, quantity, unit, amount, status, extra = {}) => ({
   id, line_ref: String(id).padStart(4, '0'), item_name, supplier, quantity, unit, amount, currency: 'KRW', status,
+  classification: { category: 'cat1', reason: '예시 분류', warnings: [] },
   candidates: [], findings: [], calculation: null, supplier_link: null, ...extra,
 })
 
@@ -61,6 +62,7 @@ const handlers = [
     return ok({ batch_ids: [Number(id)] })
   }],
   ['get', /^\/batches\/(\d+)\/lines$/, (p, id) => ok({ confirmed: Boolean(confirmation?.confirmed), lines: lines(id).filter((l) => !p.status || l.status === p.status) })],
+  ['post', /^\/lines\/(\d+)\/classification$/, setClassification],
   ['get', /^\/lines\/(\d+)\/form-options$/, formOptions],
   ['post', /^\/lines\/(\d+)\/form$/, chooseForm],
   ['get', /^\/naics\/search$/, (p) => ok([['334413', '반도체 및 관련 장치 제조업'], ['325180', '기초 화학물질 제조업']].filter(([c, t]) => !p.q || c.includes(p.q) || t.includes(p.q)).map(([naics_code, title]) => ({ naics_code, title })))],
@@ -108,6 +110,21 @@ function syncBatches() {
   batches = batches.map((b) => ({ ...b, line_count: lines(b.id).length, status_counts: counts(lines(b.id)), confirmed: b.id === 1 ? Boolean(confirmation?.confirmed) : b.confirmed }))
 }
 
+function setClassification(_p, id, body) {
+  const l = findLine(id)
+  if (!l) return fail(400, '행을 찾을 수 없습니다')
+  if (!['cat1', 'cat2', 'cat3', 'cat4', 'cat5', 'cat6', 'cat7', 'scope12', 'undecided'].includes(body.category)) return fail(400, '허용되지 않은 카테고리입니다')
+  if (!body.user?.trim() || !body.reason?.trim()) return fail(400, '수정자와 사유가 필요합니다')
+  const automatic = l.classification.automatic ?? l.classification
+  l.classification = { ...automatic, automatic, category: body.category, reason: `수동 수정: ${body.reason}`,
+    manual: { category: body.category, reason: body.reason.trim(), modified_by: body.user.trim(), modified_at: new Date().toISOString() } }
+  l.status = body.category === 'cat1' ? 'needs_review' : 'excluded_category'
+  l.calculation = null
+  l.findings = []
+  confirmation = null
+  return ok(l.classification)
+}
+
 function formOptions(_p, id) {
   const c = findLine(id)?.candidates?.[0]
   return c ? ok({ needs_form: true, options: c.variants, price_range: c.price_range }) : fail(400, '형태 후보를 찾을 수 없습니다.')
@@ -131,6 +148,7 @@ function chooseNaics(_p, id, body) {
   return ok({ status: l.status })
 }
 function setReviewed(l, user) {
+  if (l.status === 'excluded_category') throw new Error('Cat.1 밖으로 분류된 행은 검토 대상이 아닙니다')
   if (['needs_form', 'needs_naics'].includes(l.status)) throw new Error(`${l.status} 상태를 먼저 해소해야 합니다`)
   l.status = 'reviewed'; l.reviewed_by = user
 }
@@ -161,11 +179,13 @@ function acknowledge(_p, id, body) {
 function blockers(_p, id) {
   const list = lines(id)
   const c = counts(list)
-  return ok({ counts: c, unresolved_errors: list.filter((l) => !l.acknowledged).flatMap((l) => l.findings.filter((f) => f.severity === 'error').map((f) => ({ line_id: l.id, rule_id: f.rule_id }))) })
+  const notices = { undecided: list.filter((l) => l.classification?.category === 'undecided').length,
+    cost_payer_missing: list.filter((l) => l.classification?.warnings?.includes('운송비 부담자 정보 필요')).length }
+  return ok({ notices, counts: c, unresolved_errors: list.filter((l) => !l.acknowledged).flatMap((l) => l.findings.filter((f) => f.severity === 'error').map((f) => ({ line_id: l.id, rule_id: f.rule_id }))) })
 }
 function confirmBatch(_p, id, body) {
   const b = blockers(null, id)[1]
-  if (Object.entries(b.counts).some(([k, n]) => k !== 'reviewed' && n > 0) || b.unresolved_errors.length) return fail(409, '확정 차단 항목이 남아 있습니다.')
+  if (Object.entries(b.counts).some(([k, n]) => !['reviewed', 'excluded_category'].includes(k) && n > 0) || b.unresolved_errors.length) return fail(409, '확정 차단 항목이 남아 있습니다.')
   confirmation = { confirmed: true, user: body.user, changed_line_ids: [] }
   syncBatches()
   return ok({ confirmed: true })

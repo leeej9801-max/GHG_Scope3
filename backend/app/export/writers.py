@@ -8,6 +8,7 @@ from io import BytesIO, StringIO
 from pathlib import Path
 
 from openpyxl import Workbook
+from openpyxl.styles import PatternFill
 from openpyxl.utils import get_column_letter
 
 def _safe(value, formulas=True):
@@ -41,6 +42,9 @@ def write_xlsx(path_or_buffer, sheets):
             cell.font = cell.font.copy(bold=True)
         for row in rows:
             sheet.append([_safe(row.get(column)) for column in columns])
+            if "판단 불가" in row.get("분류 상태", ""):
+                for cell in sheet[sheet.max_row]:
+                    cell.fill = PatternFill(fill_type="solid", fgColor="FFFF0000")
         for column in sheet.columns:
             letter = get_column_letter(column[0].column)
             width = min(60, max(10, max(len(str(cell.value or "")) for cell in column) + 2))

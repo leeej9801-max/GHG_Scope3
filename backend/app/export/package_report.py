@@ -53,6 +53,8 @@ def build_report(data):
     summary = [{"배치": batch["id"], "카테고리": batch["category"], "보고 연도": batch["report_year"],
                 "확정 상태": "확정" if batch["confirmed"] else "미확정", "확정자": batch["confirmed_by"],
                 "확정 시각": batch["confirmed_at"], "범위 해시": batch["scope_hash"]}]
+    warning_count = sum(bool((row.get("classification") or {}).get("warnings")) for row in rows)
+    summary[0]["분류 상태"] = f"운송비 부담자 정보 필요 {warning_count}행" if warning_count else ""
     sheets = {SHEET_NAMES["summary"]: summary, SHEET_NAMES["required"]: required,
             SHEET_NAMES["methods"]: list(methods), SHEET_NAMES["quality"]: [
                 {"품질 칸": d, "등급": g, "행 수": table["cells"][d][g]["count"], "비율": table["cells"][d][g]["ratio"]}
@@ -64,4 +66,5 @@ def build_report(data):
     if not batch["confirmed"]:
         for sheet_rows in sheets.values():
             sheet_rows.insert(0, {"알림": "미확정: 확정 전 결과입니다"})
-    return sheets
+    from app.export.collect import classification_columns
+    return classification_columns(sheets, data)

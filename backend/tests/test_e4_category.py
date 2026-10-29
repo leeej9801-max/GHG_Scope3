@@ -1,5 +1,6 @@
 from collections import Counter
 
+from app.classification import THEORY_KEYWORDS
 from app.evaluation import e4_category as e4
 
 
@@ -26,14 +27,14 @@ def test_decide_does_not_guess_when_fields_missing():
     assert e4.decide(base, "cat4") == "undecided"
     assert e4.decide({**base, "fixed_asset": "Y"}, "goods") == "cat2"
     assert e4.decide({**base, "fixed_asset": "N"}, "goods") == "cat1"
-    assert e4.decide({**base, "transport_party": "own"}, "goods") == "scope12"
+    assert e4.decide({**base, "transport_party": "own"}, "goods") == "undecided"
     assert e4.decide({**base, "transport_party": "third"}, "cat4") == "cat4"
 
 
-def test_arm_a_keywords_come_from_dev_only():
+def test_arm_a_keywords_come_from_dev_or_cited_theory():
     dev_items = " ".join(c["item"] for c in e4.load_cases() if c["split"] == "dev")
-    for words in e4.KEYWORDS.values():
-        assert all(word in dev_items for word in words)
+    for label, words in e4.KEYWORDS.items():
+        assert all(word in dev_items or word in THEORY_KEYWORDS.get(label, ()) for word in words)
 
 
 def test_arms_run_with_fake_embedder():

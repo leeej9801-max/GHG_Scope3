@@ -11,7 +11,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from app.db.connection import conninfo
-from app.pipeline import confirm, review, run
+from app.pipeline import confirm, review, run, classification
 from app.pipeline.forms import form_check
 from app.matching.embedder import OllamaEmbedder
 from app.matching.naics_search import search_naics as find_naics
@@ -33,6 +33,11 @@ class SupplierBody(BaseModel):
     payload: dict[str, Any]
 
 class UserBody(BaseModel):
+    user: str
+
+class ClassificationBody(BaseModel):
+    category: str
+    reason: str
     user: str
 
 class ReviewBulkBody(BaseModel):
@@ -184,6 +189,11 @@ def form_options(line_id: int):
             if found: options.append({**x,"factor_id":found[0]})
         return {"needs_form":check.needs_form,"family":check.family,"options":options,"price_range":check.price_range,"reason":check.reason}
     return _call(query)
+
+
+@router.post("/lines/{line_id}/classification")
+def set_classification(line_id: int, body: ClassificationBody):
+    return _call(classification.set_manual, line_id, body.category, body.reason, body.user)
 
 
 @router.post("/lines/{line_id}/form")

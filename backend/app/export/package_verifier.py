@@ -51,4 +51,5 @@ def build_verifier(data):
     if not data.batch["confirmed"]:
         for sheet_rows in sheets.values():
             sheet_rows.insert(0, {"알림": "미확정: 확정 전 결과입니다"})
-    return sheets
+    from app.export.collect import classification_columns
+    return classification_columns(sheets, data)

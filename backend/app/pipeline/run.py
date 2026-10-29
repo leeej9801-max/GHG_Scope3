@@ -3,7 +3,7 @@ import csv
 from pathlib import Path
 
 from psycopg.types.json import Jsonb
-from app.classification import classify
+from app.classification import classify, with_manual
 
 from app.factors.fx import fx_for
 from app.matching.match import match_item, normalize
@@ -96,6 +96,7 @@ def run_pipeline(conn, batch_id, embedder, price_index=None):
     batch = conn.execute("SELECT report_year FROM import_batch WHERE id=%s", (batch_id,)).fetchone()
     if not batch:
         raise ValueError(f"배치를 찾을 수 없습니다: {batch_id}")
+    from app.pipeline.classification import manual_for
     from app.pipeline.supplier import auto_link
     auto_link(conn, batch_id)
     year = batch[0]
@@ -111,11 +112,10 @@ def run_pipeline(conn, batch_id, embedder, price_index=None):
     for line in lines:
         classification = classify({"item":line["item_name"], "fixed_asset":(line["raw"] or {}).get("fixed_asset", ""),
                                    "transport_party":line["transport_party"], "cost_payer":line["cost_payer"]})
+        classification = with_manual(classification, manual_for(conn, line["id"]))
         conn.execute("UPDATE purchase_line SET classification=%s WHERE id=%s", (Jsonb(classification),line["id"]))
         if classification["category"] != "cat1":
-            if classification["category"] != "undecided":
-                conn.execute("UPDATE line_review SET status='excluded_category',reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE purchase_line_id=%s", (line["id"],))
-            # Undecided confirmation policy is pending ADR clarification (T-26).
+            conn.execute("UPDATE line_review SET status='excluded_category',reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE purchase_line_id=%s", (line["id"],))
             continue
         category_lines.append(line)
         review = conn.execute("SELECT status,selected_factor_id,form_text,naics_code,reviewed_by,reviewed_at FROM line_review WHERE purchase_line_id=%s", (line["id"],)).fetchone()
