@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import api from '@/api/client'
 import { Toolbar } from '@/components/Shell'
+import TransportModal from '@/components/TransportModal'
 import { ErrorNotice, Icon, Panel } from '@/components/ui'
 import { useApp } from '@/lib/useApp'
 import { dateText, errText, num, saveBlob } from '@/lib/format'
@@ -11,6 +12,7 @@ const COLUMNS = [
   ['line_id', '행 번호', true], ['item_name', '품목명', true], ['quantity', '수량', true], ['unit', '단위', true],
   ['amount', '금액', true], ['currency', '통화', true], ['supplier_id', '협력사 번호', true], ['period', '구매 기간', true],
   ['supplier_part_no', '협력사 품번', false],
+  ['fixed_asset', '고정자산 여부 (Y/N)', false],
 ]
 const BOM = String.fromCharCode(0xfeff)
 const BOM_RE = new RegExp('^' + BOM)
@@ -20,7 +22,7 @@ const TEMPLATE = `${COLUMNS.map(([k]) => k).join(',')}\n`
 // 설명은 줄을 미리 나눠 둔다(줄마다 짧게). 화면 폭과 상관없이 같은 모양으로 보이게 하려는 것
 const FLOW = [
   ['upload', '구매 내역 올리기', '사람', ['품목·수량·금액이 든', '구매 파일을 올립니다'], '행 목록'],
-  ['search', '계수 찾기·계산', 'AI 후보 · 코드 계산', ['AI가 품목에 맞는', '계수 후보를 찾고,', '계산은 코드가 합니다'], '배출량·계산 방법·경고'],
+  ['search', '운송 확인·분류·계산', '사람 체크 · 코드 계산', ['협력사 운송 정보를 확인하면', '카테고리를 분류하고', 'Cat.1만 계산합니다'], '분류·배출량·계산 방법'],
   ['table', '검토', '사람', ['후보·형태를 고르고', '경고를 확인해', '검토 완료로 바꿉니다'], '검토 완료 행'],
   ['building', '협력사 자료', '사람 · 코드 연결', ['요청 우선도 순으로', '협력사 자료를 받으면', '그 행을 다시 계산합니다'], '더 정확한 계산 방법'],
   ['lock', '확정·내보내기', '사람', ['남은 문제를 확인하고', '확정합니다.', '확정 뒤에는 잠깁니다'], '엑셀·JSON 보고 자료'],
@@ -57,6 +59,7 @@ export default function UploadPage() {
   const [stage, setStage] = useState('idle') // idle | upload | run | done | error
   const [error, setError] = useState(null)
   const [over, setOver] = useState(false)
+  const [uploaded, setUploaded] = useState(null)
   const input = useRef(null)
 
   const pick = async (f) => {
@@ -86,11 +89,7 @@ export default function UploadPage() {
       const form = new FormData()
       form.append('file', file); form.append('category', 'cat1'); form.append('report_year', String(year))
       const { data } = await api.post('/batches/upload', form)
-      setStage('run')
-      await api.post(`/batches/${data.batch_id}/run`)
-      setBatchId(data.batch_id); await reload(); setStage('done')
-      notify(`${num(data.line_count)}행을 계산했습니다`)
-      nav('/review')
+      setUploaded(data); setBatchId(data.batch_id); await reload(); setStage('idle')
     } catch (e) { setError(e); setStage('error') }
   }
 
@@ -98,8 +97,8 @@ export default function UploadPage() {
     { key: 'read', title: '파일 읽기', done: !!file, text: file ? (preview?.total != null ? `${num(preview.total)}행` : file.name) : '파일을 고르세요' },
     { key: 'cols', title: '필수 열 확인', done: !!preview && missing.length === 0 && !preview.skipped, bad: missing.length > 0,
       text: preview?.skipped ? '엑셀은 올린 뒤 서버가 확인합니다' : missing.length ? `'${missing.map((m) => m[1]).join("', '")}' 열 없음` : preview ? '필수 열 모두 찾음' : '대기' },
-    { key: 'calc', title: '배출량 계산', done: stage === 'done', now: busy, bad: stage === 'error',
-      text: { upload: '파일을 올리는 중', run: '계산 중입니다. 몇 분 걸릴 수 있습니다', done: '완료', error: errText(error) }[stage] ?? '[계산 시작]을 누르면 시작합니다' },
+    { key: 'calc', title: '운송 확인·분류·계산', done: stage === 'done', now: busy, bad: stage === 'error',
+      text: { upload: '파일을 올리는 중', run: '계산 중입니다. 몇 분 걸릴 수 있습니다', done: '완료', error: errText(error) }[stage] ?? '업로드 후 운송 정보를 확인합니다' },
   ]
   const doneCount = steps.filter((s) => s.done).length
 
@@ -107,7 +106,7 @@ export default function UploadPage() {
     <>
       <Toolbar title="구매 내역 올리기" sub={<div className="steps"><span className="on"><b>1</b>구매 내역 올리기</span><Icon name="chevR" size={14} /><span><b>2</b>검토</span><Icon name="chevR" size={14} /><span><b>3</b>확정·내보내기</span></div>}>
         <button type="button" className={`btn pri${canStart ? '' : ' off'}`} disabled={!canStart} onClick={start}>
-          {busy ? '계산 중…' : <>계산 시작<Icon name="arrow" /></>}
+          {busy ? '올리는 중…' : <>올리고 운송 정보 확인<Icon name="arrow" /></>}
         </button>
       </Toolbar>
       <div className="body">
@@ -217,6 +216,8 @@ export default function UploadPage() {
           </ol>
         </Panel></div>
       </div>
+      {uploaded && <TransportModal batchId={uploaded.batch_id} close={() => { setUploaded(null); nav('/suppliers') }}
+        onDone={async () => { await reload(); setStage('done'); notify('카테고리 분류와 계산을 마쳤습니다'); setUploaded(null); nav('/review') }} />}
     </>
   )
 }

@@ -43,6 +43,7 @@ let supplierData = [
   { id: 4, supplier_id: 'S-008', supplier_name: '이음산업', kind: 'product', part_no: null, item_name: '황산 96%', data_year: 2024, source_file: '이음산업_설문응답.xlsx', uploaded_at: '2025-10-02T00:00:00Z', linked_lines: 0 },
 ]
 const missingReasons = { 'S-005': '소재 계수 미산정' }
+const transportByYear = new Map()
 
 const ok = (data) => [200, data]
 const fail = (status, detail) => [status, { detail }]
@@ -53,6 +54,12 @@ const handlers = [
   ['get', /^\/batches$/, () => { syncBatches(); return ok(batches) }],
   ['post', /^\/batches\/upload$/, uploadBatch],
   ['post', /^\/batches\/(\d+)\/run$/, (_p, id) => ok({ batch_id: Number(id), confirmed: false })],
+  ['get', /^\/batches\/(\d+)\/supplier-transport$/, (_p, id) => ok(transportRows(id))],
+  ['post', /^\/batches\/(\d+)\/supplier-transport$/, (_p, id, body) => {
+    const year = batches.find((b) => b.id === Number(id))?.report_year
+    body.suppliers.forEach((row) => transportByYear.set(`${year}:${row.supplier_id}`, row))
+    return ok({ batch_ids: [Number(id)] })
+  }],
   ['get', /^\/batches\/(\d+)\/lines$/, (p, id) => ok({ confirmed: Boolean(confirmation?.confirmed), lines: lines(id).filter((l) => !p.status || l.status === p.status) })],
   ['get', /^\/lines\/(\d+)\/form-options$/, formOptions],
   ['post', /^\/lines\/(\d+)\/form$/, chooseForm],
@@ -84,6 +91,12 @@ function uploadBatch(_p, body, config) {
   batches = [{ id, category: 'cat1', report_year: Number(config.data.get('report_year')), source_name: file?.name || 'upload.csv',
     created_at: new Date().toISOString(), line_count: copied.length, status_counts: counts(copied), confirmed: false }, ...batches]
   return ok({ batch_id: id, line_count: copied.length })
+}
+
+function transportRows(id) {
+  const year = batches.find((b) => b.id === Number(id))?.report_year
+  return [...new Set(lines(id).map((l) => l.supplier).filter(Boolean))].map((sid) =>
+    transportByYear.get(`${year}:${sid}`) ?? { supplier_id: sid, transport_party: '', cost_payer: '' })
 }
 
 function counts(list) {

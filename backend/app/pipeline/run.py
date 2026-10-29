@@ -3,6 +3,7 @@ import csv
 from pathlib import Path
 
 from psycopg.types.json import Jsonb
+from app.classification import classify
 
 from app.factors.fx import fx_for
 from app.matching.match import match_item, normalize
@@ -32,6 +33,11 @@ def import_lines(conn, csv_path, category, report_year):
         if "item_key" in fields:
             raise ValueError("item_key는 입력 CSV에 허용되지 않습니다")
         records = list(reader)
+    for record in records:
+        fixed = (record.get("fixed_asset") or record.get("고정자산 여부") or "").strip()
+        if fixed not in {"", "Y", "N"}:
+            raise ValueError("고정자산 여부는 Y/N 또는 빈 값이어야 합니다")
+        record["fixed_asset"] = fixed
     batch = conn.execute("INSERT INTO import_batch (category, report_year, source_name) VALUES (%s,%s,%s) RETURNING id", (category, int(report_year), path.name)).fetchone()[0]
     for record in records:
         def number(key):
@@ -93,14 +99,25 @@ def run_pipeline(conn, batch_id, embedder, price_index=None):
     from app.pipeline.supplier import auto_link
     auto_link(conn, batch_id)
     year = batch[0]
-    lines = [dict(zip(("id","item_name","quantity","unit","amount","currency","supplier_id","period"), row)) for row in conn.execute(
-        "SELECT id,item_name,quantity,unit,amount,currency,supplier,period FROM purchase_line WHERE batch_id=%s ORDER BY id", (batch_id,))]
+    lines = [dict(zip(("id","item_name","quantity","unit","amount","currency","supplier_id","period","raw","transport_party","cost_payer"), row)) for row in conn.execute(
+        "SELECT p.id,p.item_name,p.quantity,p.unit,p.amount,p.currency,p.supplier,p.period,p.raw,COALESCE(t.transport_party,''),COALESCE(t.cost_payer,'') "
+        "FROM purchase_line p LEFT JOIN supplier_transport t ON t.report_year=%s AND t.supplier_id=p.supplier WHERE p.batch_id=%s ORDER BY p.id", (year,batch_id,))]
     conn.execute("DELETE FROM match_candidate WHERE purchase_line_id IN (SELECT id FROM purchase_line WHERE batch_id=%s)", (batch_id,))
     conn.execute("DELETE FROM calc_line WHERE purchase_line_id IN (SELECT id FROM purchase_line WHERE batch_id=%s)", (batch_id,))
     conn.execute("DELETE FROM evidence WHERE purchase_line_id IN (SELECT id FROM purchase_line WHERE batch_id=%s) AND kind IN ('match','method','calc','finding')", (batch_id,))
     group_keys = {}
     factor_meta = {}
+    category_lines = []
     for line in lines:
+        classification = classify({"item":line["item_name"], "fixed_asset":(line["raw"] or {}).get("fixed_asset", ""),
+                                   "transport_party":line["transport_party"], "cost_payer":line["cost_payer"]})
+        conn.execute("UPDATE purchase_line SET classification=%s WHERE id=%s", (Jsonb(classification),line["id"]))
+        if classification["category"] != "cat1":
+            if classification["category"] != "undecided":
+                conn.execute("UPDATE line_review SET status='excluded_category',reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE purchase_line_id=%s", (line["id"],))
+            # Undecided confirmation policy is pending ADR clarification (T-26).
+            continue
+        category_lines.append(line)
         review = conn.execute("SELECT status,selected_factor_id,form_text,naics_code,reviewed_by,reviewed_at FROM line_review WHERE purchase_line_id=%s", (line["id"],)).fetchone()
         review = dict(zip(("status","selected_factor_id","form_text","naics_code","reviewed_by","reviewed_at"), review))
         try:
@@ -138,7 +155,7 @@ def run_pipeline(conn, batch_id, embedder, price_index=None):
         if review["status"] == "reviewed" and status == "needs_review":
             status = "reviewed"
         conn.execute("UPDATE line_review SET status=%s,updated_at=now(), reviewed_by=CASE WHEN %s='reviewed' THEN reviewed_by ELSE NULL END, reviewed_at=CASE WHEN %s='reviewed' THEN reviewed_at ELSE NULL END WHERE purchase_line_id=%s", (status,status,status,line["id"]))
-    quality_lines = [{**line,"line_id":str(line["id"])} for line in lines]
+    quality_lines = [{**line,"line_id":str(line["id"])} for line in category_lines]
     context = {"report_year":year,"by_line_id":{
         str(line["id"]):{"group_key":group_keys.get(str(line["id"]),normalize(line["item_name"])),"factor":factor_meta.get(str(line["id"]),{})}
         for line in lines

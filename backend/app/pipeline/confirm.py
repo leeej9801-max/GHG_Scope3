@@ -28,7 +28,12 @@ def line_hash(conn,line_id):
     spend=conn.execute("SELECT source,version,kgco2e_per_usd,usd_year,price_basis FROM spend_factor WHERE naics_code=%s ORDER BY id DESC LIMIT 1",(line[10],)).fetchone() if line[10] else None
     fx=conn.execute("SELECT year,currency,krw_per_unit,source FROM fx_rate WHERE year=%s AND currency='USD' ORDER BY is_override DESC,id DESC LIMIT 1",(line[7],)).fetchone() if line[10] else None
     calcs=conn.execute("SELECT assumptions FROM calc_line WHERE purchase_line_id=%s ORDER BY id",(line_id,)).fetchall()
+    classification_inputs=conn.execute(
+        "SELECT p.raw->>'fixed_asset',t.transport_party,t.cost_payer,p.classification "
+        "FROM purchase_line p JOIN import_batch b ON b.id=p.batch_id "
+        "LEFT JOIN supplier_transport t ON t.report_year=b.report_year AND t.supplier_id=p.supplier WHERE p.id=%s", (line_id,)).fetchone()
     body={"purchase":line[:7],"report_year":line[7],"selected_factor_id":line[8],"form_text":line[9],"naics_code":line[10],"factor":factor,"spend_factor":spend,"fx":fx,"supplier_inputs":inputs,"calc":calcs}
+    body["classification"] = classification_inputs
     return hashlib.sha256(_canonical(body).encode()).hexdigest()
 
 

@@ -163,7 +163,9 @@ def list_lines(batch_id: int, status: str | None = None):
             findings=[r[0] for r in conn.execute("SELECT payload FROM evidence WHERE purchase_line_id=%s AND kind='finding' ORDER BY id",(lid,))]
             link=conn.execute("SELECT l.supplier_data_id,l.basis,d.kind,l.hybrid_blocked,d.missing_reason FROM supplier_link l JOIN supplier_data d ON d.id=l.supplier_data_id WHERE l.purchase_line_id=%s",(lid,)).fetchone()
             supplier_link={"supplier_data_id":link[0],"basis":link[1],"kind":link[2],"hybrid_blocked":link[3],"missing_reason":link[4]} if link else None
+            classification=conn.execute("SELECT classification FROM purchase_line WHERE id=%s", (lid,)).fetchone()
             output.append({"id":lid,"line_ref":row[1],"item_name":row[2],"quantity":row[3],"unit":row[4],"amount":row[5],"currency":row[6],"status":row[7],"selected_factor_id":row[8],"form_text":row[9],"naics_code":row[10],"supplier":row[11],"candidates":folded,"calculation":calc,"findings":findings,"supplier_link":supplier_link})
+            output[-1]["classification"] = classification[0] if classification else None
         output_state=confirm.check_confirmation(conn,batch_id)
         return {"confirmed":output_state["confirmed"],"lines":output}
     return _call(query)

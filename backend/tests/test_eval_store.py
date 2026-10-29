@@ -103,9 +103,9 @@ def test_evaluation_api_lists_runs_and_returns_404(monkeypatch):
     assert missing.json() == {"detail": "평가 기록을 찾을 수 없습니다."}
 
 
-def test_all_eight_migrations_are_ascii_and_sequential():
+def test_all_nine_migrations_are_ascii_and_sequential():
     migrations = load_migrations(Path(__file__).parents[1] / "db" / "migrations")
-    assert len(migrations) == 8
+    assert len(migrations) == 9
 
 
 def test_store_round_trip_and_newest_first_in_temporary_schema():
@@ -121,7 +121,7 @@ def test_store_round_trip_and_newest_first_in_temporary_schema():
         admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
     isolated_dsn = make_conninfo(base_dsn, options=f"-csearch_path={schema},public")
     try:
-        assert migrate(isolated_dsn) == (8, 0)
+        assert migrate(isolated_dsn) == (9, 0)
         report = json.loads((FIXTURES / "eval_report_sample.json").read_text(encoding="utf-8"))
         with psycopg.connect(isolated_dsn) as conn:
             first_id = save_run(conn, report, "first")

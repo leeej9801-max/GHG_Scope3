@@ -30,6 +30,7 @@ export const METHODS = {
 export const METHOD_ORDER = ['supplier_specific', 'hybrid', 'average_data', 'spend_based']
 
 export const STATUS = {
+  excluded_category: { label: '다른 카테고리 · 계산 대상 아님', tone: 'neu' },
   needs_form: { label: '확인 필요 · 형태', tone: 'warn' },
   needs_naics: { label: '확인 필요 · 업종', tone: 'warn' },
   needs_review: { label: '검토 대기', tone: 'neu' },
@@ -38,6 +39,8 @@ export const STATUS = {
 }
 
 export const SEVERITY = { error: '오류', warning: '주의', info: '참고' }
+export const CATEGORIES = { cat1: 'Cat.1 구매', cat2: 'Cat.2 자본재', cat4: 'Cat.4 운송·보관',
+  cat5: 'Cat.5 폐기물', cat6: 'Cat.6 출장', cat7: 'Cat.7 통근', scope12: 'Scope 1·2', undecided: '판단 불가' }
 
 export const MATERIALS = {
   aluminum: '알루미늄',

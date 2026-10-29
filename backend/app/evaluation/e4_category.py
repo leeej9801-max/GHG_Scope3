@@ -6,6 +6,7 @@ A·C는 협력사 모달(운송 주체)과 구매 행 열(고정자산 여부)�
 import csv
 from collections import Counter
 from pathlib import Path
+from app.classification import KEYWORDS, arm_a, decide
 
 CASES = Path(__file__).with_name("e4_cases.csv")
 LABELS = {"cat1", "cat2", "cat4", "cat5", "cat6", "cat7", "scope12", "undecided"}
@@ -19,37 +20,11 @@ DEFINITIONS = {
     "cat6": "회사 소유가 아닌 교통수단을 이용한 업무 이동(출장)",
     "cat7": "집과 근무지 사이의 직원 통근 이동",
 }
-# dev 사례(운송·보관·화물, 폐기물, 출장·승차권, 통근)에서만 뽑은 키워드
-KEYWORDS = {
-    "cat4": ("운송", "화물", "보관"),
-    "cat5": ("폐기물",),
-    "cat6": ("출장", "승차권"),
-    "cat7": ("통근",),
-}
 
 
 def load_cases(path=CASES):
     with Path(path).open(encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle))
-
-
-def decide(case, item_type):
-    """item_type: 'cat4'|'cat5'|'cat6'|'cat7'|'goods'. 필드 규칙은 A·C가 같다."""
-    if case["transport_party"] == "own":
-        return "scope12"
-    if item_type == "cat4":
-        return "cat4" if case["transport_party"] else "undecided"
-    if item_type != "goods":
-        return item_type
-    return {"Y": "cat2", "N": "cat1"}.get(case["fixed_asset"], "undecided")
-
-
-def arm_a(case):
-    item = case["item"]
-    for label, words in KEYWORDS.items():
-        if any(word in item for word in words):
-            return decide(case, label)
-    return decide(case, "goods")
 
 
 def _nearest(embedder, texts, labels):

@@ -1,6 +1,7 @@
 """Thin HTTP layer for read-only export packages."""
 
 from typing import Literal
+from dataclasses import replace
 
 import psycopg
 from fastapi import APIRouter, HTTPException
@@ -27,6 +28,8 @@ def export_batch(batch_id: int, package: Literal["report", "verifier", "next"],
         raise HTTPException(status_code=503, detail="database unavailable") from exc
     if data is None:
         raise HTTPException(status_code=404, detail="batch not found")
+    if package != "verifier":
+        data = replace(data, rows=[row for row in data.rows if row["status"] != "excluded_category"])
     sheets = jsonable_encoder(BUILDERS[package](data))
     if format == "json":
         return sheets
