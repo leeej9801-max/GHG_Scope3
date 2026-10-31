@@ -11,6 +11,7 @@ import { asLines, calcOf, num, tonnes } from '@/lib/format'
 import { CATEGORIES, METHODS, METHOD_ORDER, STATUS, RULES, term } from '@/lib/terms'
 
 const PAGE = 50
+const hasWarning = (line) => (line.findings ?? []).length > 0 || (line.classification?.warnings ?? []).length > 0
 const FILTER_STATUS = { form: ['needs_form', 'needs_naics'], review: ['needs_review'], done: ['reviewed'], excluded: ['excluded_error'] }
 
 function Level({ level }) {
@@ -54,7 +55,7 @@ function ReviewBody({ batch }) {
   const stat = useMemo(() => {
     const byStatus = (list) => all.filter((l) => list.includes(l.status)).length
     return { form: byStatus(FILTER_STATUS.form), review: byStatus(FILTER_STATUS.review), done: byStatus(FILTER_STATUS.done),
-      warn: all.filter((l) => (l.findings ?? []).length > 0).length }
+      warn: all.filter(hasWarning).length }
   }, [all])
   const share = useMemo(() => {
     const kg = Object.fromEntries(METHOD_ORDER.map((m) => [m, 0]))
@@ -66,7 +67,7 @@ function ReviewBody({ batch }) {
 
   const view = useMemo(() => all.filter((l) => {
     if (filter !== 'all' && !FILTER_STATUS[filter].includes(l.status)) return false
-    if (warnOnly && !(l.findings ?? []).length) return false
+    if (warnOnly && !hasWarning(l)) return false
     if (method !== 'all' && calcOf(l)?.method !== method) return false
     if (q.trim() && !`${l.item_name} ${l.supplier ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())) return false
     return true
@@ -174,13 +175,14 @@ function ReviewBody({ batch }) {
                         <td><Cb on={selected.has(l.id)} onClick={() => toggle(l.id)} label={`${l.item_name} 선택`} /></td>
                         <td className="num muted">{pg * PAGE + i + 1}</td>
                         <td className="ell" title={l.classification?.reason ?? l.item_name}>{l.item_name}
-                          {l.classification && <div className="cap12 muted">{CATEGORIES[l.classification.category]}{l.status === 'excluded_category' ? '로 분류됨, 계산 대상 아님' : ''}</div>}</td>
+                          {l.classification && <div className="cap12 muted">{CATEGORIES[l.classification.category]}{l.status === 'excluded_category' ? '로 분류됨, 계산 대상 아님' : ''}</div>}
+                          {(l.classification?.warnings ?? []).map((w) => <div key={w} className="cap12 warn">{w}</div>)}</td>
                         <td>{l.supplier ?? '—'}</td>
                         <td className="num">{num(l.amount)}{l.currency && l.currency !== 'KRW' ? <span className="subtle"> {l.currency}</span> : null}</td>
                         <td>{m ? <><Level level={m.level} />{m.label}</> : <span className="subtle">계산 전</span>}</td>
                         <td className="num" style={{ paddingRight: 24 }}>{c ? tonnes(c.kgco2e) : <span className="subtle">{l.status === 'needs_form' ? '형태 고른 뒤' : l.status === 'needs_naics' ? '업종 고른 뒤' : '—'}</span>}</td>
                         <td style={{ textAlign: 'center' }}>{st && <Tag tone={st.tone}>{l.status === 'reviewed' && <Icon name="check" size={12} />}{st.label}</Tag>}</td>
-                        {warnOnly ? <td className="ell"><span className="warn">{term(RULES, l.findings?.[0]?.rule_id) || '—'}</span></td> : <td />}
+                        {warnOnly ? <td className="ell"><span className="warn">{l.classification?.warnings?.[0] || term(RULES, l.findings?.[0]?.rule_id) || '—'}</span></td> : <td />}
                       </tr>
                     )
                   })}

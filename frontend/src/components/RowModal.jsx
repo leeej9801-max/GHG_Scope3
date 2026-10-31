@@ -42,6 +42,8 @@ function RowBody({ lines, index, setIndex, batchId, user, refresh, notify, close
   const [naics, setNaics] = useState([])
   const [naicsSel, setNaicsSel] = useState('')
   const [reason, setReason] = useState('')
+  const [category, setCategory] = useState(line.classification?.category ?? 'undecided')
+  const [classificationReason, setClassificationReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
 
@@ -62,6 +64,14 @@ function RowBody({ lines, index, setIndex, batchId, user, refresh, notify, close
   }
   const recalc = () => api.post(`/batches/${batchId}/run`)
   const needUser = () => { if (!user.trim()) { setError({ detail: '왼쪽 아래에 담당자 이름을 입력하세요.' }); return true } return false }
+
+  const saveClassification = () => {
+    if (needUser()) return
+    act(async () => {
+      await api.post(`/lines/${line.id}/classification`, { category, reason: classificationReason, user: user.trim() })
+      await recalc()
+    }, '분류 수정을 저장하고 다시 계산했습니다')
+  }
 
   const saveForm = () => act(async () => {
     await api.post(`/lines/${line.id}/form`, formSel === 'other' ? { free_text: freeText } : { factor_id: Number(formSel) })
@@ -109,8 +119,25 @@ function RowBody({ lines, index, setIndex, batchId, user, refresh, notify, close
           <dl className="kv"><dt>분류 결과</dt><dd>{CATEGORIES[line.classification.category]}
             {line.status === 'excluded_category' && '로 분류됨, 계산 대상 아님'}</dd>
           <dt>근거</dt><dd>{line.classification.reason}</dd></dl>
+          {(line.classification.warnings ?? []).map((w) => <Notice key={w} tone="warn">{w}</Notice>)}
+          {line.classification.manual && <dl className="kv">
+            <dt>수정 기록</dt><dd>{line.classification.manual.modified_by} · {line.classification.manual.modified_at}</dd>
+            <dt>수정 사유</dt><dd>{line.classification.manual.reason}</dd>
+            <dt>자동 분류</dt><dd>{CATEGORIES[line.classification.automatic?.category]} · {line.classification.automatic?.reason}</dd>
+          </dl>}
           <Notice>키워드 규칙은 새 단어를 일반화하지 못합니다. 판단 불가 행은 분류에 필요한 입력을 확인하세요.</Notice>
         </section>}
+
+        <section>
+          <h3 className="h3">분류 직접 수정</h3>
+          <label className="input"><select aria-label="카테고리 직접 선택" value={category} onChange={(e) => setCategory(e.target.value)}>
+            {Object.entries(CATEGORIES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select></label>
+          <label className="input area"><textarea aria-label="분류 수정 사유" placeholder="수정 사유 (필수)"
+            value={classificationReason} onChange={(e) => setClassificationReason(e.target.value)} /></label>
+          <button type="button" className="btn" disabled={!classificationReason.trim() || !user.trim() || busy}
+            onClick={saveClassification}>분류 수정 저장</button>
+        </section>
 
         {needsForm && (
           <section>

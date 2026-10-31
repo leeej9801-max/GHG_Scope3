@@ -30,7 +30,7 @@ export default function TransportModal({ batchId, onDone, close }) {
       <ErrorNotice error={error} />
       <Notice>모르는 값은 비워 두세요. 고정자산 여부는 구매 파일의 Y/N 열을 사용합니다.
         키워드 규칙은 새 단어를 일반화하지 못합니다. 분류 결과와 근거를 확인하세요.
-        운송비 부담자는 현재 자사 부담만 저장하며 분류 규칙에는 아직 반영되지 않습니다.</Notice>
+        운송비 부담자는 선택 입력입니다. 비워 두면 기존 규칙으로 분류하고 경고를 표시합니다.</Notice>
       <Panel title="협력사별 운송 입력">
         <div className="scroll"><table><thead><tr><th>협력사</th><th>운송 주체</th><th>운송비 부담자</th></tr></thead>
           <tbody>{(rows ?? []).map((r) => <tr key={r.supplier_id}>

@@ -9,6 +9,8 @@ export default function ConfirmModal({ batch, lines, totalKg, user, onView, onDo
   const [confirmation, setConfirmation] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [noticeShown, setNoticeShown] = useState(false)
+  const [showNotice, setShowNotice] = useState(false)
 
   useEffect(() => {
     api.get(`/batches/${batch.id}/blockers`).then((r) => setBlockers(r.data)).catch(setError)
@@ -25,10 +27,27 @@ export default function ConfirmModal({ batch, lines, totalKg, user, onView, onDo
   const ready = rows && rows.every((r) => r.n === 0)
   const nameOk = user.trim() !== ''
 
+  const undecided = blockers?.notices?.undecided ?? 0
+  const missingPayer = blockers?.notices?.cost_payer_missing ?? 0
   const confirm = async () => {
+    if (!noticeShown && (undecided || missingPayer)) {
+      setNoticeShown(true); setShowNotice(true); return
+    }
+    setShowNotice(false)
     setBusy(true); setError(null)
     try { await api.post(`/batches/${batch.id}/confirm`, { user: user.trim() }); await onDone() } catch (e) { setError(e) } finally { setBusy(false) }
   }
+
+  if (showNotice) return (
+    <Modal title="분류 상태 안내" onClose={() => setShowNotice(false)} footer={<>
+      <button type="button" className="btn ghost lg" onClick={() => setShowNotice(false)}>돌아가기</button>
+      <button type="button" className="btn pri lg" disabled={busy} onClick={confirm}>그래도 확정</button>
+    </>}>
+      <Notice tone="warn">판단 불가 행이 {num(undecided)}건 있습니다.
+        운송비 부담자 정보 필요 행은 {num(missingPayer)}건입니다.
+        판단 불가 행은 배출량 집계에서 제외됩니다. 검증기관용 파일에서 빨간 배경으로 표시합니다.</Notice>
+    </Modal>
+  )
 
   return (
     <Modal title={ready ? '확정할 수 있습니다' : '확정하기 전에 남은 일'} sub={`구매한 원자재·서비스 · ${batch.report_year}년`} onClose={close}
@@ -63,6 +82,9 @@ export default function ConfirmModal({ batch, lines, totalKg, user, onView, onDo
           ? '확정 뒤 구매 내역이나 협력사 자료가 바뀌면 확정이 자동으로 풀립니다. 풀린 이유는 기록에 남습니다.'
           : <>남은 일이 모두 0이어야 확정할 수 있습니다. 각 줄의 <b>행 보기</b>를 누르면 검토 표가 그 조건으로 걸러집니다.</>}
       </Notice>
+      {(undecided > 0 || missingPayer > 0) && <Notice tone="warn">
+        판단 불가 {num(undecided)}행 · 운송비 부담자 정보 필요 {num(missingPayer)}행 (확정 안내 대상)
+      </Notice>}
       {confirmation?.confirmed && <div className="sm muted">이 파일은 이미 확정되어 있습니다.</div>}
     </Modal>
   )

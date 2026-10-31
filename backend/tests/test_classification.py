@@ -35,8 +35,9 @@ def test_frozen_transport_field_branches(party, payer, expected):
 def test_app_preserves_frozen_e4_eval_results():
     cases = [c for c in load_cases() if c["split"] == "eval"]
     assert len(cases) == 15
-    assert sum(arm_a(c) == c["expected"] for c in cases) == 13
-    assert [c["id"] for c in cases if arm_a(c) != c["expected"]] == ["22", "26"]
+    assert sum(arm_a(c) == c["expected"] for c in cases) == 15
+    # T-27: S002 Cat.4 transport synonym / Cat.5 wastewater, no new performance claim.
+    assert [c["id"] for c in cases if arm_a(c) != c["expected"]] == []
 
 
 def purchases(conn, tmp_path, fixed=None):
@@ -116,8 +117,8 @@ def test_transport_api_pipeline_exclusion_and_hash_invalidation(pipeline_db, tmp
     assert conn.execute("SELECT active FROM category_confirmation WHERE batch_id=%s", (other,)).fetchone() == (False,)
     assert conn.execute("SELECT count(*) FROM calc_line").fetchone()[0] == 0
     run.run_pipeline(conn, batch, object())
-    assert conn.execute("SELECT classification->>'category' FROM purchase_line WHERE id=%s", (lids[0],)).fetchone() == ("scope12",)
-    assert conn.execute("SELECT count(*) FROM calc_line").fetchone()[0] == 0
+    assert conn.execute("SELECT classification->>'category' FROM purchase_line WHERE id=%s", (lids[0],)).fetchone() == ("cat1",)
+    assert conn.execute("SELECT count(*) FROM calc_line").fetchone()[0] == 1
 
 
 def test_other_categories_do_not_block_cat1_confirmation(pipeline_db, tmp_path, monkeypatch):

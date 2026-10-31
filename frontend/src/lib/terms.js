@@ -39,7 +39,7 @@ export const STATUS = {
 }
 
 export const SEVERITY = { error: '오류', warning: '주의', info: '참고' }
-export const CATEGORIES = { cat1: 'Cat.1 구매', cat2: 'Cat.2 자본재', cat4: 'Cat.4 운송·보관',
+export const CATEGORIES = { cat1: 'Cat.1 구매', cat2: 'Cat.2 자본재', cat3: 'Cat.3 연료·에너지 상류', cat4: 'Cat.4 운송·보관',
   cat5: 'Cat.5 폐기물', cat6: 'Cat.6 출장', cat7: 'Cat.7 통근', scope12: 'Scope 1·2', undecided: '판단 불가' }
 
 export const MATERIALS = {

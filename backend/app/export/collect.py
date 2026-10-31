@@ -54,6 +54,7 @@ def collect_batch(conn, batch_id: int) -> BatchData | None:
             "SELECT 1 FROM line_input WHERE purchase_line_id=%s AND kind IN ('pcf','hybrid') LIMIT 1", (row["id"],)
         ).fetchone())
         row["line_hash"] = line_hash(conn, row["id"])
+        row["classification"] = conn.execute("SELECT classification FROM purchase_line WHERE id=%s", (row["id"],)).fetchone()[0]
     if line_ids:
         evidence = [dict(zip(("id", "line_id", "kind", "created_at", "payload"), r)) for r in conn.execute(
             "SELECT id,purchase_line_id,kind,created_at,payload FROM evidence WHERE purchase_line_id=ANY(%s) ORDER BY id", (line_ids,)
@@ -83,3 +84,19 @@ def collect_batch(conn, batch_id: int) -> BatchData | None:
     batch["scope_hash"] = confirmations[-1]["scope_hash"] if batch["confirmed"] else None
     batch["changed_line_ids"] = confirmations[-1]["changed_line_ids"] if confirmations else []
     return BatchData(batch, rows, evidence, findings, acknowledgements, confirmations)
+
+
+def classification_columns(sheets, data):
+    from app.classification import status_text
+    by_id = {str(row["id"]): row.get("classification") for row in data.rows}
+    for rows in sheets.values():
+        for row in rows:
+            key = str(row.get("행 ID"))
+            if key in by_id:
+                result = by_id[key]
+                row["분류 상태"] = status_text(result)
+                if result and result.get("manual"):
+                    manual = result["manual"]
+                    row.update({"분류 수정자": manual["modified_by"], "분류 수정 시각": manual["modified_at"],
+                                "분류 수정 사유": manual["reason"]})
+    return sheets

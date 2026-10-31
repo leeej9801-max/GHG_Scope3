@@ -46,3 +46,43 @@ def save_transport(conn, batch_id, suppliers):
     for bid in changed_batches:
         conn.execute("UPDATE category_confirmation SET active=false,invalidated_at=now(),invalidated_reason='classification input changed' WHERE batch_id=%s AND active", (bid,))
     return {"batch_ids": sorted(changed_batches)}
+
+
+def manual_for(conn, line_id):
+    row = conn.execute(
+        "SELECT category,reason,modified_by,modified_at FROM manual_classification WHERE purchase_line_id=%s",
+        (line_id,)).fetchone()
+    return dict(zip(("category", "reason", "modified_by", "modified_at"),
+                    (*row[:3], row[3].isoformat()))) if row else None
+
+
+def set_manual(conn, line_id, category, reason, user):
+    from app.classification import CATEGORIES, classify, with_manual
+    from psycopg.types.json import Jsonb
+    if category not in CATEGORIES:
+        raise ValueError("허용되지 않은 카테고리입니다")
+    if not reason or not reason.strip():
+        raise ValueError("분류 수정 사유가 필요합니다")
+    if not user or not user.strip():
+        raise ValueError("수정자가 필요합니다")
+    row = conn.execute(
+        "SELECT p.batch_id,p.item_name,p.raw,COALESCE(t.transport_party,''),COALESCE(t.cost_payer,'') "
+        "FROM purchase_line p JOIN import_batch b ON b.id=p.batch_id "
+        "LEFT JOIN supplier_transport t ON t.report_year=b.report_year AND t.supplier_id=p.supplier "
+        "WHERE p.id=%s FOR UPDATE OF p", (line_id,)).fetchone()
+    if not row:
+        raise ValueError("구매 행을 찾을 수 없습니다")
+    conn.execute(
+        "INSERT INTO manual_classification(purchase_line_id,category,reason,modified_by) VALUES (%s,%s,%s,%s) "
+        "ON CONFLICT(purchase_line_id) DO UPDATE SET category=EXCLUDED.category,reason=EXCLUDED.reason,"
+        "modified_by=EXCLUDED.modified_by,modified_at=clock_timestamp()",
+        (line_id, category, reason.strip(), user.strip()))
+    result = with_manual(classify({"item": row[1], "fixed_asset": (row[2] or {}).get("fixed_asset", ""),
+                                  "transport_party": row[3], "cost_payer": row[4]}), manual_for(conn, line_id))
+    conn.execute("UPDATE purchase_line SET classification=%s WHERE id=%s", (Jsonb(result), line_id))
+    review._invalidate_line(conn, line_id, "needs_review")
+    conn.execute("DELETE FROM match_candidate WHERE purchase_line_id=%s", (line_id,))
+    conn.execute("DELETE FROM evidence WHERE purchase_line_id=%s AND kind IN ('match','method','calc','finding')", (line_id,))
+    review._evidence(conn, line_id, "classification_manual", result)
+    conn.execute("UPDATE category_confirmation SET active=false,invalidated_at=now(),invalidated_reason='manual classification changed' WHERE batch_id=%s AND active", (row[0],))
+    return result

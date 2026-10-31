@@ -13,7 +13,10 @@ def blockers(conn, batch_id):
         if status in counts:
             counts[status]+=1; ids[status].append(line_id)
     unresolved = conn.execute("SELECT e.purchase_line_id,e.payload->>'rule_id' FROM evidence e LEFT JOIN line_ack a ON a.purchase_line_id=e.purchase_line_id AND a.rule_id=e.payload->>'rule_id' WHERE e.kind='finding' AND e.payload->>'severity'='error' AND e.purchase_line_id IN (SELECT id FROM purchase_line WHERE batch_id=%s) AND a.purchase_line_id IS NULL",(batch_id,)).fetchall()
-    return {"counts":counts,"line_ids":ids,"unresolved_errors":[{"line_id":r[0],"rule_id":r[1]} for r in unresolved]}
+    results = [r[0] or {} for r in conn.execute("SELECT classification FROM purchase_line WHERE batch_id=%s", (batch_id,))]
+    notices = {"undecided": sum(r.get("category") == "undecided" for r in results),
+               "cost_payer_missing": sum("운송비 부담자 정보 필요" in r.get("warnings", []) for r in results)}
+    return {"notices":notices,"counts":counts,"line_ids":ids,"unresolved_errors":[{"line_id":r[0],"rule_id":r[1]} for r in unresolved]}
 
 
 def _canonical(value):
@@ -33,7 +36,9 @@ def line_hash(conn,line_id):
         "FROM purchase_line p JOIN import_batch b ON b.id=p.batch_id "
         "LEFT JOIN supplier_transport t ON t.report_year=b.report_year AND t.supplier_id=p.supplier WHERE p.id=%s", (line_id,)).fetchone()
     body={"purchase":line[:7],"report_year":line[7],"selected_factor_id":line[8],"form_text":line[9],"naics_code":line[10],"factor":factor,"spend_factor":spend,"fx":fx,"supplier_inputs":inputs,"calc":calcs}
+    from app.pipeline.classification import manual_for
     body["classification"] = classification_inputs
+    body["manual_classification"] = manual_for(conn, line_id)
     return hashlib.sha256(_canonical(body).encode()).hexdigest()
 
 
