@@ -23,6 +23,9 @@ _HYBRID_NOTE = "ADR 0005 결정 15: Scope 1·2만으로는 하이브리드가 �
 def upgrade_path(line: Mapping[str, Any]) -> Upgrade:
     """상향 경로를 돌려준다. 불완전 하이브리드는 두 상류 입력이 필요하다."""
     method = line["current_method"]
+    if line.get('category') == 'cat2' and method in {'spend_based','average_data','hybrid'}:
+        return Upgrade('supplier_specific', ['해당 제품 생산단계 PCF·단위·문서 출처 확인'], '공급사',
+                       'Cat.2 hybrid 미지원. 사람이 확인한 평균 제품 계수 또는 제품 PCF를 사용하세요.')
     if method == "spend_based":
         if line["has_domestic_factor"]:
             needs = [] if line["has_quantity"] else ["구매 물량"]

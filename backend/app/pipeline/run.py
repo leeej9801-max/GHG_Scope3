@@ -114,13 +114,43 @@ def run_pipeline(conn, batch_id, embedder, price_index=None):
                                    "transport_party":line["transport_party"], "cost_payer":line["cost_payer"]})
         classification = with_manual(classification, manual_for(conn, line["id"]))
         conn.execute("UPDATE purchase_line SET classification=%s WHERE id=%s", (Jsonb(classification),line["id"]))
-        if classification["category"] != "cat1":
+        if classification["category"] not in {"cat1", "cat2"}:
             conn.execute("UPDATE line_review SET status='excluded_category',reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE purchase_line_id=%s", (line["id"],))
             continue
         category_lines.append(line)
         review = conn.execute("SELECT status,selected_factor_id,form_text,naics_code,reviewed_by,reviewed_at FROM line_review WHERE purchase_line_id=%s", (line["id"],)).fetchone()
         review = dict(zip(("status","selected_factor_id","form_text","naics_code","reviewed_by","reviewed_at"), review))
         try:
+            if classification['category'] == 'cat2':
+                from app.pipeline.capital import state, suitable, factor_snapshot, year_ready
+                from app.methods.decide import Decision
+                capital = state(conn, line['id'])
+                record = capital['input']
+                factor = factor_snapshot(conn, record.get('factor_id'))
+                pcf_ok = suitable(capital['shared'] or record, capital['pcf'], line['item_name'], line['unit'])
+                average_ok = suitable(record, factor, line['item_name'], line['unit']) and factor['scope'] == 'product' if factor else False
+                preference = record.get('method', 'auto')
+                method = ('supplier_specific' if pcf_ok else 'average_data' if average_ok else 'spend_based') if preference == 'auto' else preference
+                if method == 'supplier_specific' and not pcf_ok:
+                    raise ValueError('제품 PCF의 생산단계 경계·단위·출처 미확인: 평균 제품 또는 지출 기반 대안을 선택하세요')
+                if method == 'average_data' and not average_ok:
+                    raise ValueError('평균 제품 계수의 생산단계 경계·단위·출처 미확인: 적합 계수를 확인하거나 지출 기반을 선택하세요')
+                if method not in {'supplier_specific','average_data','spend_based'}:
+                    raise ValueError('Cat.2 hybrid 미지원: 제품 PCF·평균 제품·지출 기반을 사용하세요')
+                decision = Decision(method, 'Cat.2: 확인된 제품 자료 또는 지출 대안. Hybrid 미지원', [])
+                _evidence(conn, line['id'], 'method', {'method': method, 'reason': decision.reason, 'capital': capital})
+                result = _calculate(conn, line, review, decision, factor, year, price_index)
+                status = 'needs_naics' if method == 'spend_based' and not review['naics_code'] else 'needs_review'
+                if not year_ready(line['period'], year, record):
+                    status = 'excluded_error'
+                    _evidence(conn, line['id'], 'calc', {'error': '취득연도 확인 필요: 보고연도 전액 계상, 감가상각 없음. 원장 기간 불일치·확인불가는 사유 필요'})
+                if year_ready(line['period'], year, record) and (result is None or not result.complete):
+                    status = 'needs_naics' if not review['naics_code'] and method == 'spend_based' else 'excluded_error'
+                if review['status'] == 'reviewed' and status == 'needs_review':
+                    status = 'reviewed'
+                conn.execute("UPDATE line_review SET status=%s,reviewed_by=CASE WHEN %s='reviewed' THEN reviewed_by ELSE NULL END,reviewed_at=CASE WHEN %s='reviewed' THEN reviewed_at ELSE NULL END WHERE purchase_line_id=%s", (status,status,status,line['id']))
+                factor_meta[str(line['id'])] = factor if method == 'average_data' else {}
+                continue
             matched = match_item(line["item_name"], conn=conn, embedder=embedder)
             for candidate in matched.candidates:
                 conn.execute("INSERT INTO match_candidate (purchase_line_id,factor_id,rank,score_tfidf,score_dense,confidence,note) VALUES (%s,%s,%s,%s,%s,%s,%s)",

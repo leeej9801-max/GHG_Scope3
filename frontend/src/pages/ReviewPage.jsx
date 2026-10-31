@@ -102,11 +102,15 @@ function ReviewBody({ batch }) {
 
   return (
     <>
-      <Toolbar title="검토" sub={`구매한 원자재·서비스 · ${batch.report_year}년`} />
+      <Toolbar title="검토" sub={`구매 배치 Cat.1·2 · ${batch.report_year}년`} />
       <div className="body" style={{ gap: 0 }}>
         <ErrorNotice error={error} />
+        <div className="row" style={{ gap: 24, marginBottom: 16 }}>{['cat1','cat2'].map(category => {
+          const subset = all.filter(l => l.classification?.category === category)
+          return <span key={category} className="sm">{CATEGORIES[category]} · {subset.length}행 · {tonnes(subset.reduce((sum, l) => sum + Number(calcOf(l)?.kgco2e ?? 0), 0))} t CO2e · 계산 {subset.filter(l => calcOf(l)).length} · 검토 {subset.filter(l => l.status === 'reviewed').length} · 미결 {subset.filter(l => l.status !== 'reviewed').length}</span>
+        })}</div>
         <div className="row" style={{ gap: 32, margin: '0 0 16px', alignItems: 'center' }}>
-          <div style={{ whiteSpace: 'nowrap', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}><div className="sm muted">총 배출량</div><div><span className="big">{tonnes(share.total)}</span> <span className="muted">t CO2e</span></div></div>
+          <div style={{ whiteSpace: 'nowrap', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}><div className="sm muted">Cat.1·2 지원범위 배출량</div><div><span className="big">{tonnes(share.total)}</span> <span className="muted">t CO2e</span></div></div>
           <div className="barwrap" tabIndex={0} aria-label="계산 방법별 배출량 구성"
             onMouseMove={(e) => {
               // 설명 상자는 마우스 위치를 따라가고, 상자 위로 옮기면 멈춰서 링크를 누를 수 있다
@@ -131,7 +135,7 @@ function ReviewBody({ batch }) {
         </div>
         <Panel grow tall
           footer={<>
-            <span className="row" style={{ gap: 6 }}><Level level={4} />제품 실측 <span className="subtle">→</span> <Level level={1} />구매액 추정 · 칸이 많을수록 정확합니다</span>
+            <span className="row" style={{ gap: 6 }}><Level level={4} />제품 자료 <span className="subtle">→</span> <Level level={1} />구매액 추정 · 계산·검토·확정과 데이터 품질은 별개입니다</span>
             <span className="row"><span>{view.length ? `${pg * PAGE + 1}–${Math.min(view.length, pg * PAGE + PAGE)}` : 0} / {num(view.length)}행</span>
               <button type="button" className="btn sm" disabled={pg === 0} onClick={() => setPage(pg - 1)} aria-label="이전 쪽"><Icon name="chevL" size={14} /></button>
               <span>{pg + 1} / {pages}</span>
@@ -194,7 +198,7 @@ function ReviewBody({ batch }) {
           {!lines && !error && <div className="empty">불러오는 중입니다…</div>}
         </Panel>
       </div>
-      {open != null && view[open] && <RowModal lines={view} index={open} setIndex={setOpen} batchId={batch.id} user={user} refresh={refresh} notify={notify} close={() => setOpen(null)} />}
+      {open != null && view[open] && <RowModal lines={view} index={open} setIndex={setOpen} batchId={batch.id} reportYear={batch.report_year} user={user} refresh={refresh} notify={notify} close={() => setOpen(null)} />}
       {confirm && <ConfirmModal batch={batch} lines={all} totalKg={share.total} user={user} onView={view_from_confirm}
         onDone={() => { setConfirm(false); notify('확정했습니다'); refresh() }} close={() => setConfirm(false)} />}
       {exporting && <ExportMenu batchId={batch.id} close={() => setExporting(false)} />}

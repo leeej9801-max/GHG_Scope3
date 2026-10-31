@@ -95,6 +95,7 @@ def classification_columns(sheets, data):
             if key in by_id:
                 result = by_id[key]
                 row["분류 상태"] = status_text(result)
+                row['카테고리'] = (result or {}).get('category', 'cat1')
                 if result and result.get("manual"):
                     manual = result["manual"]
                     row.update({"분류 수정자": manual["modified_by"], "분류 수정 시각": manual["modified_at"],
