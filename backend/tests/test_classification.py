@@ -82,9 +82,12 @@ def test_transport_api_pipeline_exclusion_and_hash_invalidation(pipeline_db, tmp
     body = {"suppliers": [{"supplier_id": "S2", "transport_party": "third", "cost_payer": "self"}]}
     assert client.post(url, json=body).json() == {"batch_ids": [batch, other]}
     assert client.get(url).json()[2] == body["suppliers"][0]
+    third_party_payer = {"suppliers": [{"supplier_id": "S2", "transport_party": "third", "cost_payer": "third"}]}
+    assert client.post(url, json=third_party_payer).json() == {"batch_ids": [batch, other]}
+    assert client.get(url).json()[2] == third_party_payer["suppliers"][0]
     invalid = {"suppliers": [{"supplier_id": "S2", "transport_party": "invalid"}]}
     assert client.post(url, json=invalid).status_code == 400
-    assert client.get(url).json()[2] == body["suppliers"][0]
+    assert client.get(url).json()[2] == third_party_payer["suppliers"][0]
     assert client.post(url, json={"suppliers": [{"supplier_id": "unknown"}]}).status_code == 400
     assert client.get("/batches/999999/supplier-transport").status_code == 400
 
