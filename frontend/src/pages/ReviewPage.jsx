@@ -28,6 +28,7 @@ export default function ReviewPage() {
 function ReviewBody({ batch }) {
   const { user, reload, notify } = useApp()
   const [lines, setLines] = useState(null)
+  const [confirmed, setConfirmed] = useState(false)
   const [error, setError] = useState(null)
   const [filter, setFilter] = useState('all')
   const [warnOnly, setWarnOnly] = useState(false)
@@ -42,12 +43,12 @@ function ReviewBody({ batch }) {
 
   const batchId = batch.id
   const [tick, setTick] = useState(0)
-  const refresh = useCallback(() => { setTick((t) => t + 1); reload() }, [reload])
+  const refresh = useCallback(() => { setConfirmed(false); setTick((t) => t + 1); reload() }, [reload])
   useEffect(() => {
     let off = false
     api.get(`/batches/${batchId}/lines`)
-      .then((r) => { if (!off) { setLines(asLines(r.data)); setError(null) } })
-      .catch((e) => { if (!off) setError(e) })
+      .then((r) => { if (!off) { setLines(asLines(r.data)); setConfirmed(r.data.confirmed === true); setError(null) } })
+      .catch((e) => { if (!off) { setConfirmed(false); setError(e) } })
     return () => { off = true }
   }, [batchId, tick])
 
@@ -125,7 +126,7 @@ function ReviewBody({ batch }) {
           </div>
           <div className="row" style={{ flex: 'none', alignItems: 'stretch', height: 48 }}>
             <button type="button" className="btn lg" style={{ padding: '0 20px', fontSize: 15, height: 'auto' }} onClick={() => setExporting((v) => !v)} aria-haspopup="dialog"><Icon name="download" size={18} />내보내기<Icon name="chevD" size={14} /></button>
-            <button type="button" className="btn lg pri" style={{ padding: '0 28px', fontSize: 15, height: 'auto' }} onClick={() => setConfirm(true)}><Icon name="lock" size={18} />확정</button>
+            <button type="button" className="btn lg pri" style={{ padding: '0 28px', fontSize: 15, height: 'auto' }} onClick={() => setConfirm(true)}><Icon name="lock" size={18} />{confirmed ? '확정 완료' : '확정'}</button>
           </div>
         </div>
         <Panel grow tall
