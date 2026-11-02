@@ -20,9 +20,9 @@ export const ERRORS = {
   currency_mix: '통화 혼입(원↔달러)',
 }
 
-// 계산 방법 4종. level = 정확도(채운 칸 수), 위일수록 정확하다
+// 계산 방법 4종. level은 자료 구체성의 화면 순서이며 실제 정확도 등급이 아니다.
 export const METHODS = {
-  supplier_specific: { label: '협력사 실측', long: '협력사 제품 실측', level: 4, color: 'var(--primary)' },
+  supplier_specific: { label: '협력사 제품 자료', long: '협력사 제품 자료', level: 4, color: 'var(--primary)' },
   hybrid: { label: '협력사 회사 자료', long: '협력사 회사 자료', level: 3, color: 'var(--muted)' },
   average_data: { label: '평균 계수', long: '품목 평균 계수', level: 2, color: 'var(--subtle)' },
   spend_based: { label: '구매액 추정', long: '구매액 추정', level: 1, color: 'var(--border-strong)' },

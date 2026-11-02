@@ -3,15 +3,15 @@ from datetime import date, datetime
 from io import BytesIO
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 import psycopg
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.db.connection import conninfo
-from app.pipeline import confirm, review, run, classification
+from app.pipeline import confirm, review, run, classification, capital
 from app.pipeline.forms import form_check
 from app.matching.embedder import OllamaEmbedder
 from app.matching.naics_search import search_naics as find_naics
@@ -31,6 +31,15 @@ class NaicsBody(BaseModel):
 class SupplierBody(BaseModel):
     kind: str
     payload: dict[str, Any]
+
+class CapitalBody(BaseModel):
+    method: Literal['auto','supplier_specific','average_data','spend_based'] = 'auto'
+    acquisition_year: int = Field(ge=1, le=9999)
+    user: str = Field(min_length=1)
+    period_reason: str = ''
+    source: str = ''
+    boundary: Literal['','cradle_to_gate','full_lifecycle','unknown'] = ''
+    factor_id: int | None = Field(default=None, gt=0)
 
 class UserBody(BaseModel):
     user: str
@@ -143,6 +152,8 @@ def run_batch(batch_id: int):
             return result
     except ValueError as exc:
         raise HTTPException(status_code=400,detail=str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail='임베딩 서버 요청에 실패했습니다. 서버 상태와 모델 설정을 확인한 뒤 다시 시도하세요.') from exc
 
 
 @router.get("/batches/{batch_id}/lines")
@@ -171,9 +182,30 @@ def list_lines(batch_id: int, status: str | None = None):
             classification=conn.execute("SELECT classification FROM purchase_line WHERE id=%s", (lid,)).fetchone()
             output.append({"id":lid,"line_ref":row[1],"item_name":row[2],"quantity":row[3],"unit":row[4],"amount":row[5],"currency":row[6],"status":row[7],"selected_factor_id":row[8],"form_text":row[9],"naics_code":row[10],"supplier":row[11],"candidates":folded,"calculation":calc,"findings":findings,"supplier_link":supplier_link})
             output[-1]["classification"] = classification[0] if classification else None
+            if (classification[0] or {}).get('category') == 'cat2':
+                output[-1]['capital'] = capital.state(conn, lid)
+            output[-1]['period'] = conn.execute('SELECT period FROM purchase_line WHERE id=%s', (lid,)).fetchone()[0]
+            output[-1]['calculation_errors'] = [r[0]['error'] for r in conn.execute("SELECT payload FROM evidence WHERE purchase_line_id=%s AND kind='calc' AND payload ? 'error' ORDER BY id", (lid,))]
         output_state=confirm.check_confirmation(conn,batch_id)
         return {"confirmed":output_state["confirmed"],"lines":output}
     return _call(query)
+
+
+@router.get('/factors/search')
+def search_product_factors(q: str):
+    def query(conn):
+        rows = conn.execute("SELECT id,name,source,version,unit,kgco2e,scope FROM factor WHERE scope='product' AND name ILIKE %s ORDER BY id DESC LIMIT 50", ('%' + q + '%',))
+        return [dict(zip(('id','name','source','version','unit','kgco2e','scope'), row)) for row in rows]
+    return _call(query)
+
+
+@router.post('/lines/{line_id}/capital-input')
+def capital_input(line_id: int, body: CapitalBody):
+    return _call(capital.save, line_id, body.model_dump())
+
+@router.get('/lines/{line_id}/capital-factor-confirmation')
+def capital_factor_confirmation(line_id: int, factor_id: int):
+    return _call(capital.reusable_average, line_id, factor_id)
 
 
 @router.get("/lines/{line_id}/form-options")

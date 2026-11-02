@@ -21,7 +21,7 @@ def save_transport(conn, batch_id, suppliers):
     for row in suppliers:
         if row["supplier_id"] not in allowed:
             raise ValueError("배치에 없는 협력사입니다")
-        if row["transport_party"] not in {"", "own", "third"} or row["cost_payer"] not in {"", "self"}:
+        if row["transport_party"] not in {"", "own", "third"} or row["cost_payer"] not in {"", "self", "third"}:
             raise ValueError("운송 주체 또는 부담자 값이 잘못되었습니다")
     changed_batches = set()
     for row in suppliers:

@@ -12,6 +12,18 @@ def blockers(conn, batch_id):
     for line_id,status in conn.execute("SELECT id,status FROM purchase_line JOIN line_review ON id=purchase_line_id WHERE batch_id=%s",(batch_id,)):
         if status in counts:
             counts[status]+=1; ids[status].append(line_id)
+    from app.pipeline.capital import state, year_ready
+    for lid, category, period, year, status, kg, assumptions in conn.execute(
+        "SELECT p.id,p.classification->>'category',p.period,b.report_year,r.status,c.kgco2e,c.assumptions "
+        "FROM purchase_line p JOIN import_batch b ON b.id=p.batch_id JOIN line_review r ON r.purchase_line_id=p.id "
+        "LEFT JOIN LATERAL (SELECT kgco2e,assumptions FROM calc_line WHERE purchase_line_id=p.id ORDER BY id DESC LIMIT 1) c ON true WHERE p.batch_id=%s", (batch_id,)):
+        if category not in {'cat1','cat2'}:
+            continue
+        invalid = kg is None or not (assumptions or {}).get('complete')
+        invalid = invalid or (category == 'cat2' and not year_ready(period, year, state(conn, lid)['input']))
+        if invalid and lid not in ids['excluded_error'] and status not in {'needs_form','needs_naics','needs_review'}:
+            counts['excluded_error'] += 1
+            ids['excluded_error'].append(lid)
     unresolved = conn.execute("SELECT e.purchase_line_id,e.payload->>'rule_id' FROM evidence e LEFT JOIN line_ack a ON a.purchase_line_id=e.purchase_line_id AND a.rule_id=e.payload->>'rule_id' WHERE e.kind='finding' AND e.payload->>'severity'='error' AND e.purchase_line_id IN (SELECT id FROM purchase_line WHERE batch_id=%s) AND a.purchase_line_id IS NULL",(batch_id,)).fetchall()
     results = [r[0] or {} for r in conn.execute("SELECT classification FROM purchase_line WHERE batch_id=%s", (batch_id,))]
     notices = {"undecided": sum(r.get("category") == "undecided" for r in results),
@@ -39,6 +51,11 @@ def line_hash(conn,line_id):
     from app.pipeline.classification import manual_for
     body["classification"] = classification_inputs
     body["manual_classification"] = manual_for(conn, line_id)
+    if (classification_inputs[3] or {}).get('category') == 'cat2':
+        from app.pipeline.capital import state, factor_snapshot
+        capital = state(conn, line_id)
+        body['capital'] = capital
+        body['capital_factor'] = factor_snapshot(conn, capital['input'].get('factor_id'))
     return hashlib.sha256(_canonical(body).encode()).hexdigest()
 
 

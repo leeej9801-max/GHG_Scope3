@@ -309,6 +309,7 @@ def test_mark_reviewed_bulk_api_skips_blocked_rows_without_rolling_back(supplier
     ids=[_line(conn,b) for b in batches]
     conn.execute("UPDATE line_review SET status='needs_form' WHERE purchase_line_id=%s",(ids[0],))
     conn.execute("UPDATE line_review SET status='needs_naics' WHERE purchase_line_id=%s",(ids[1],))
+    conn.execute("INSERT INTO calc_line(purchase_line_id,method,kgco2e,assumptions) VALUES (%s,'supplier_specific',6,'{\"complete\":true}')", (ids[2],))
     monkeypatch.setattr(routes,"_call",lambda fn,*args,**kwargs:fn(conn,*args,**kwargs))
     response=TestClient(app).post("/lines/review-bulk",json={"line_ids":[ids[0],ids[1],ids[2],999999],"user":"검토자"})
     assert response.status_code==200

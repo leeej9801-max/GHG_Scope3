@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import api from '@/api/client'
 import { ErrorNotice, Icon, Modal, Notice } from '@/components/ui'
-import { num, tonnes } from '@/lib/format'
+import { calcOf, num, tonnes } from '@/lib/format'
 
 // [확정] 확인 창. 남은 일을 표로 보여 주고, 모두 0일 때만 확정할 수 있다
 export default function ConfirmModal({ batch, lines, totalKg, user, onView, onDone, close }) {
@@ -50,12 +50,17 @@ export default function ConfirmModal({ batch, lines, totalKg, user, onView, onDo
   )
 
   return (
-    <Modal title={ready ? '확정할 수 있습니다' : '확정하기 전에 남은 일'} sub={`구매한 원자재·서비스 · ${batch.report_year}년`} onClose={close}
+    <Modal title={ready ? '확정할 수 있습니다' : '확정하기 전에 남은 일'} sub={`구매 배치 Cat.1·2 · ${batch.report_year}년`} onClose={close}
       footer={<>
         <button type="button" className="btn ghost lg" onClick={close}>취소</button>
         <button type="button" className={`btn lg ${ready && nameOk ? 'pri' : 'off'}`} disabled={!ready || !nameOk || busy} onClick={confirm}><Icon name="lock" />{busy ? '확정하는 중…' : '확정'}</button>
       </>}>
       <ErrorNotice error={error} />
+      <Notice>이 파일의 Cat.1·2 지원범위를 배치 전체로 확정합니다. 연간 전사 Scope3 또는 외부 검증 완료가 아닙니다.</Notice>
+      {['cat1','cat2'].map(category => {
+        const subset = lines.filter(l => l.classification?.category === category)
+        return <div className="sm" key={category}>{category} · {subset.length}행 · {tonnes(subset.reduce((sum, l) => sum + Number(calcOf(l)?.kgco2e ?? 0), 0))} t CO2e · 계산 {subset.filter(l => l.calculation).length} · 검토 {subset.filter(l => l.status === 'reviewed').length} · 미결 {subset.filter(l => l.status !== 'reviewed').length}</div>
+      })}
       {!blockers && !error && <div className="sm muted">남은 일을 확인하는 중입니다…</div>}
       {rows && (
         <table>
@@ -73,7 +78,7 @@ export default function ConfirmModal({ batch, lines, totalKg, user, onView, onDo
       )}
       {ready && (
         <dl className="kv">
-          <dt>확정 범위</dt><dd>구매한 원자재·서비스 · {batch.report_year}년 · {num(lines.filter((l) => l.status !== 'excluded_category').length)}행 · {tonnes(totalKg)} t CO2e</dd>
+          <dt>확정 범위</dt><dd>구매 배치 Cat.1·2 · {batch.report_year}년 · {num(lines.filter((l) => l.status !== 'excluded_category').length)}행 · {tonnes(totalKg)} t CO2e</dd>
           <dt>확정하는 사람</dt><dd>{nameOk ? user : <span className="warn">왼쪽 아래에 담당자 이름을 입력하세요</span>}</dd>
         </dl>
       )}

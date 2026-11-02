@@ -82,9 +82,12 @@ def test_transport_api_pipeline_exclusion_and_hash_invalidation(pipeline_db, tmp
     body = {"suppliers": [{"supplier_id": "S2", "transport_party": "third", "cost_payer": "self"}]}
     assert client.post(url, json=body).json() == {"batch_ids": [batch, other]}
     assert client.get(url).json()[2] == body["suppliers"][0]
+    third_party_payer = {"suppliers": [{"supplier_id": "S2", "transport_party": "third", "cost_payer": "third"}]}
+    assert client.post(url, json=third_party_payer).json() == {"batch_ids": [batch, other]}
+    assert client.get(url).json()[2] == third_party_payer["suppliers"][0]
     invalid = {"suppliers": [{"supplier_id": "S2", "transport_party": "invalid"}]}
     assert client.post(url, json=invalid).status_code == 400
-    assert client.get(url).json()[2] == body["suppliers"][0]
+    assert client.get(url).json()[2] == third_party_payer["suppliers"][0]
     assert client.post(url, json={"suppliers": [{"supplier_id": "unknown"}]}).status_code == 400
     assert client.get("/batches/999999/supplier-transport").status_code == 400
 
@@ -100,11 +103,12 @@ def test_transport_api_pipeline_exclusion_and_hash_invalidation(pipeline_db, tmp
     assert conn.execute("SELECT purchase_line_id,kgco2e FROM calc_line").fetchall() == [(lids[0], 6.0)]
     rows = client.get(f"/batches/{batch}/lines").json()["lines"]
     assert [r["classification"]["category"] for r in rows] == ["cat1", "cat2", "cat4", "undecided"]
-    assert rows[1]["status"] == rows[2]["status"] == "excluded_category"
+    assert rows[1]["status"] == "excluded_error"  # Cat.2 needs acquisition and suitability confirmation.
+    assert rows[2]["status"] == "excluded_category"
     assert rows[3]["calculation"] is None
     review.input_supplier(conn, lids[1], "pcf", {"kgco2e":3,"unit":"kg"})
-    assert conn.execute("SELECT status FROM line_review WHERE purchase_line_id=%s", (lids[1],)).fetchone() == ("excluded_category",)
-    with pytest.raises(ValueError, match="Cat.1"):
+    assert conn.execute("SELECT status FROM line_review WHERE purchase_line_id=%s", (lids[1],)).fetchone() == ("needs_review",)
+    with pytest.raises(ValueError, match="미계산"):
         review.mark_reviewed(conn, lids[1], "reviewer")
 
     before = confirm.line_hash(conn, lids[0])
@@ -128,6 +132,10 @@ def test_other_categories_do_not_block_cat1_confirmation(pipeline_db, tmp_path, 
     monkeypatch.setattr(run, "match_item", lambda *a, **k: MatchResult("matched", "matched"))
     conn.execute("INSERT INTO line_input(purchase_line_id,kind,payload) SELECT id,'pcf',%s FROM purchase_line WHERE batch_id=%s", (Jsonb({"kgco2e":3,"unit":"kg"}), batch))
     run.run_pipeline(conn, batch, object())
+    from app.pipeline.capital import save
+    capital_id = conn.execute("SELECT id FROM purchase_line WHERE batch_id=%s AND classification->>'category'='cat2'", (batch,)).fetchone()[0]
+    save(conn, capital_id, {'method':'supplier_specific','acquisition_year':2024,'user':'tester','boundary':'cradle_to_gate','source':'synthetic device product document'})
+    run.run_pipeline(conn, batch, object())
     for lid, in conn.execute("SELECT p.id FROM purchase_line p JOIN line_review r ON r.purchase_line_id=p.id WHERE batch_id=%s AND status='needs_review'", (batch,)).fetchall():
         review.mark_reviewed(conn, lid, "reviewer")
     assert not any(confirm.blockers(conn, batch)["counts"].values())
@@ -138,5 +146,5 @@ def test_other_categories_do_not_block_cat1_confirmation(pipeline_db, tmp_path, 
     from app.export.collect import collect_batch
     data = collect_batch(conn, batch)
     assert data.batch["confirmed"]
-    assert sum(row["kgco2e"] or 0 for row in data.rows) == 12
-    assert sum(row["status"] == "excluded_category" for row in data.rows) == 2
+    assert sum(row["kgco2e"] or 0 for row in data.rows) == 18
+    assert sum(row["status"] == "excluded_category" for row in data.rows) == 1

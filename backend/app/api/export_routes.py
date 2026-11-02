@@ -29,7 +29,7 @@ def export_batch(batch_id: int, package: Literal["report", "verifier", "next"],
     if data is None:
         raise HTTPException(status_code=404, detail="batch not found")
     if package != "verifier":
-        data = replace(data, rows=[row for row in data.rows if row["status"] != "excluded_category" and (row.get("classification") or {}).get("category", "cat1") == "cat1"])
+        data = replace(data, rows=[row for row in data.rows if row["status"] != "excluded_category" and (row.get("classification") or {}).get("category", "cat1") in {"cat1","cat2"}])
     sheets = jsonable_encoder(BUILDERS[package](data))
     if format == "json":
         return sheets

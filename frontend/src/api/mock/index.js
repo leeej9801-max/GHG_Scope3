@@ -33,6 +33,7 @@ const sampleLines = () => [
   }),
   mk(12, '폴리이미드 필름', 'S-006', 154, 'm²', 15400000, 'needs_naics'),
   mk(13, '폐기 구매품', 'S-009', 1, '건', 3000000, 'excluded_error', { findings: [{ rule_id: 'Q01_missing_quantity', severity: 'error', message: '필수 수량 정보가 없어 계산에서 제외되었습니다.' }] }),
+  mk(14, '시험 장비', 'S-010', 2, '개', 100, 'excluded_error', { period: '2024-01', classification: { category: 'cat2', reason: '고정자산', warnings: [] }, capital: { input: {}, pcf: null }, calculation_errors: ['취득연도와 제품 자료 또는 지출 경로를 확인하세요'] }),
 ]
 
 let linesByBatch = new Map([[1, sampleLines()]])
@@ -42,6 +43,7 @@ let supplierData = [
   { id: 2, supplier_id: 'S-002', supplier_name: '한결케미칼', kind: 'company', part_no: null, item_name: null, data_year: 2024, source_file: '한결케미칼_회사자료.csv', uploaded_at: '2025-08-30T00:00:00Z', linked_lines: 1 },
   { id: 3, supplier_id: 'S-004', supplier_name: '청람화학', kind: 'company', part_no: null, item_name: null, data_year: 2024, source_file: '청람화학_회사자료.xlsx', uploaded_at: '2025-10-20T00:00:00Z', linked_lines: 1 },
   { id: 4, supplier_id: 'S-008', supplier_name: '이음산업', kind: 'product', part_no: null, item_name: '황산 96%', data_year: 2024, source_file: '이음산업_설문응답.xlsx', uploaded_at: '2025-10-02T00:00:00Z', linked_lines: 0 },
+  { id: 5, supplier_id: 'S-010', supplier_name: '합성 장비 공급사', kind: 'product', part_no: null, item_name: '시험 장비', pcf_kgco2e: 11, pcf_unit: '개', data_year: 2024, source_file: 'synthetic-device-v1.csv', uploaded_at: '2025-10-02T00:00:00Z', linked_lines: 0 },
 ]
 const missingReasons = { 'S-005': '소재 계수 미산정' }
 const transportByYear = new Map()
@@ -63,6 +65,9 @@ const handlers = [
   }],
   ['get', /^\/batches\/(\d+)\/lines$/, (p, id) => ok({ confirmed: Boolean(confirmation?.confirmed), lines: lines(id).filter((l) => !p.status || l.status === p.status) })],
   ['post', /^\/lines\/(\d+)\/classification$/, setClassification],
+  ['get', /^\/factors\/search$/, () => ok([{ id: 100, name: '시험 장비 평균 (합성)', source: 'synthetic', version: 'v1', unit: '개', kgco2e: 7, scope: 'product' }])],
+  ['post', /^\/lines\/(\d+)\/capital-input$/, saveCapital],
+  ['get', /^\/lines\/(\d+)\/capital-factor-confirmation$/, () => ok(null)],
   ['get', /^\/lines\/(\d+)\/form-options$/, formOptions],
   ['post', /^\/lines\/(\d+)\/form$/, chooseForm],
   ['get', /^\/naics\/search$/, (p) => ok([['334413', '반도체 및 관련 장치 제조업'], ['325180', '기초 화학물질 제조업']].filter(([c, t]) => !p.q || c.includes(p.q) || t.includes(p.q)).map(([naics_code, title]) => ({ naics_code, title })))],
@@ -118,7 +123,7 @@ function setClassification(_p, id, body) {
   const automatic = l.classification.automatic ?? l.classification
   l.classification = { ...automatic, automatic, category: body.category, reason: `수동 수정: ${body.reason}`,
     manual: { category: body.category, reason: body.reason.trim(), modified_by: body.user.trim(), modified_at: new Date().toISOString() } }
-  l.status = body.category === 'cat1' ? 'needs_review' : 'excluded_category'
+  l.status = ['cat1','cat2'].includes(body.category) ? 'needs_review' : 'excluded_category'
   l.calculation = null
   l.findings = []
   confirmation = null
@@ -144,13 +149,36 @@ function chooseNaics(_p, id, body) {
   if (!l) return fail(404, '행을 찾을 수 없습니다.')
   l.status = 'needs_review'; l.naics_code = body.naics_code
   l.calculation = calc('spend_based', 120000, `${l.amount.toLocaleString()}원 → USD 환산 × 업종 계수`)
+  if (l.classification?.category === 'cat2' && !l.capital?.input?.acquisition_year) l.status = 'excluded_error'
+  confirmation = null
   syncBatches()
   return ok({ status: l.status })
 }
 function setReviewed(l, user) {
   if (l.status === 'excluded_category') throw new Error('Cat.1 밖으로 분류된 행은 검토 대상이 아닙니다')
   if (['needs_form', 'needs_naics'].includes(l.status)) throw new Error(`${l.status} 상태를 먼저 해소해야 합니다`)
+  if (!user?.trim() || l.status === 'excluded_error' || !l.calculation?.assumptions?.complete) throw new Error('미계산·오류·불완전 행은 검토 완료할 수 없습니다')
   l.status = 'reviewed'; l.reviewed_by = user
+}
+
+function saveCapital(_p, id, body) {
+  const l = findLine(id)
+  const batch = batches.find(b => lines(b.id).includes(l))
+  if (l?.classification?.category !== 'cat2' || !body.user?.trim()) return fail(400, 'Cat.2 행과 확인자가 필요합니다')
+  if (body.acquisition_year !== batch.report_year || (!String(l.period ?? '').startsWith(String(batch.report_year)) && !body.period_reason?.trim())) return fail(400, '취득연도·기간 확인 사유가 필요합니다')
+  if (!['auto','spend_based','average_data','supplier_specific'].includes(body.method)) return fail(400, 'Cat.2 hybrid 미지원')
+  if (body.method === 'supplier_specific' && !l.capital?.pcf) return fail(400, '연결된 제품 PCF가 필요합니다')
+  if (body.method === 'supplier_specific' && l.capital.pcf.unit !== l.unit) return fail(400, '제품 PCF 단위가 다릅니다')
+  if (['average_data','supplier_specific'].includes(body.method) && (body.boundary !== 'cradle_to_gate' || !body.source?.trim())) return fail(400, '제품 생산단계 경계·출처 확인 필요')
+  if (body.method === 'average_data' && (body.factor_id !== 100 || l.unit !== '개')) return fail(400, '계수 또는 단위가 다릅니다')
+  l.capital = { ...l.capital, input: body }
+  l.calculation_errors = []
+  l.calculation = body.method === 'supplier_specific' ? calc('supplier_specific', l.quantity * l.capital.pcf.kgco2e, '구매량 × 합성 제품 PCF')
+    : body.method === 'average_data' ? calc('average_data', l.quantity * 7, `${l.quantity} 개 × 7 kgCO2e/개 (합성)`)
+    : l.naics_code ? calc('spend_based', 120000, '예시 지출 추정') : null
+  l.status = l.calculation ? 'needs_review' : 'needs_naics'
+  confirmation = null
+  return ok({ changed_line_ids: [l.id] })
 }
 function markReviewed(_p, id, body) {
   const l = findLine(id)
@@ -198,7 +226,14 @@ function linkData(_p, id, body) {
   const d = supplierData.find((x) => x.id === Number(id))
   if (!d) return fail(400, '공급사 자료를 찾을 수 없습니다')
   d.linked_lines += body.line_ids.length
-  body.line_ids.forEach((lid) => { const l = findLine(lid); if (l) l.supplier_link = { supplier_data_id: d.id, basis: 'manual', kind: d.kind, hybrid_blocked: null, missing_reason: null } })
+  body.line_ids.forEach((lid) => { const l = findLine(lid); if (l) {
+    l.supplier_link = { supplier_data_id: d.id, basis: 'manual', kind: d.kind, hybrid_blocked: null, missing_reason: null }
+    if (l.classification?.category === 'cat2') {
+      l.capital = { input: {}, pcf: d.pcf_kgco2e != null ? { kgco2e: d.pcf_kgco2e, unit: d.pcf_unit, supplier_data_id: d.id } : null }
+      l.calculation = null; l.status = 'needs_review'
+    }
+  } })
+  confirmation = null
   return ok({ linked: body.line_ids })
 }
 function withoutData(_p, id) {

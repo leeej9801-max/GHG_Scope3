@@ -52,6 +52,7 @@ def improvement_list(rows):
                for dimension, value in (row.get("dqi") or {}).items() if value.get("grade") == "나쁨"]
         if bad:
             path = upgrade_path({"current_method": row.get("method") or "none",
+                                 'category': (row.get('classification') or {}).get('category'),
                                  "hybrid_complete": bool((row.get("assumptions") or {}).get("complete")),
                                  "has_domestic_factor": row.get("factor_source") not in (None, ""),
                                  "has_quantity": row.get("quantity") not in (None, "")})

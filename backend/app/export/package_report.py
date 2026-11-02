@@ -12,7 +12,23 @@ SHEET_NAMES = {"summary": "요약", "required": "필수보고항목", "methods":
 SHEET_NAMES["excluded"] = "제외오류"
 
 
-def build_report(data):
+def build_report(data, _grouped=False):
+    if not _grouped:
+        from copy import copy
+        sheets = {}
+        for category in ('cat1', 'cat2'):
+            rows = [r for r in data.rows if (r.get('classification') or {}).get('category', 'cat1') == category]
+            if not rows and (data.rows or category == 'cat2'):
+                continue
+            part = copy(data)
+            part.rows, part.batch = rows, {**data.batch, 'category': category}
+            for name, values in build_report(part, True).items():
+                for value in values:
+                    if '알림' not in value:
+                        value['카테고리'] = category
+                target = sheets.setdefault(name, [])
+                target.extend(v for v in values if '알림' not in v or not any('알림' in x for x in target))
+        return sheets
     batch, rows = data.batch, data.rows
     kg_total = sum(float(row["kgco2e"]) for row in rows if row.get("kgco2e") is not None)
     calc_rows = [row for row in rows if row.get("method") and row.get("kgco2e") is not None]
@@ -53,6 +69,10 @@ def build_report(data):
     summary = [{"배치": batch["id"], "카테고리": batch["category"], "보고 연도": batch["report_year"],
                 "확정 상태": "확정" if batch["confirmed"] else "미확정", "확정자": batch["confirmed_by"],
                 "확정 시각": batch["confirmed_at"], "범위 해시": batch["scope_hash"]}]
+    summary[0].update({'행 수': len(rows), '배출량 (kgCO2e)': kg_total,
+                       '계산 행 수': len(calc_rows), '검토 완료': sum(r.get('status') == 'reviewed' for r in rows),
+                       '미결 행 수': sum(r.get('status') != 'reviewed' for r in rows),
+                       '범위': '해당 구매 배치의 Cat.1·2 지원범위. 연간 전사 Scope3·외부 검증 완료를 뜻하지 않음'})
     warning_count = sum(bool((row.get("classification") or {}).get("warnings")) for row in rows)
     summary[0]["분류 상태"] = f"운송비 부담자 정보 필요 {warning_count}행" if warning_count else ""
     sheets = {SHEET_NAMES["summary"]: summary, SHEET_NAMES["required"]: required,

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import api from '@/api/client'
-import { ErrorNotice, Modal, Notice, Panel } from '@/components/ui'
+import { Cb, ErrorNotice, Modal, Notice, Panel } from '@/components/ui'
 
 export default function TransportModal({ batchId, onDone, close }) {
   const [rows, setRows] = useState(null)
@@ -34,13 +34,19 @@ export default function TransportModal({ batchId, onDone, close }) {
       <Panel title="협력사별 운송 입력">
         <div className="scroll"><table><thead><tr><th>협력사</th><th>운송 주체</th><th>운송비 부담자</th></tr></thead>
           <tbody>{(rows ?? []).map((r) => <tr key={r.supplier_id}>
-            <td>{r.supplier_id}</td><td><label className="input"><select aria-label={`${r.supplier_id} 운송 주체`}
-              value={r.transport_party} onChange={(e) => change(r.supplier_id, 'transport_party', e.target.value)}>
-              <option value="">정보 필요</option><option value="own">자사 차량</option><option value="third">제3자</option>
-            </select></label></td><td><label className="input"><select aria-label={`${r.supplier_id} 운송비 부담자`}
-              value={r.cost_payer} onChange={(e) => change(r.supplier_id, 'cost_payer', e.target.value)}>
-              <option value="">정보 필요</option><option value="self">자사</option>
-            </select></label></td>
+            <td>{r.supplier_id}</td><td><div className="row">
+              {[['own', '자사 차량'], ['third', '제3자']].map(([value, label]) => <label key={value} className="row sm"
+                onClick={() => change(r.supplier_id, 'transport_party', r.transport_party === value ? '' : value)}>
+                <Cb on={r.transport_party === value} label={`${r.supplier_id} 운송 주체 ${label}`}
+                  onClick={() => change(r.supplier_id, 'transport_party', r.transport_party === value ? '' : value)} />{label}
+              </label>)}
+            </div></td><td><div className="row">
+              {[['self', '자사'], ['third', '제3자']].map(([value, label]) => <label key={value} className="row sm"
+                onClick={() => change(r.supplier_id, 'cost_payer', r.cost_payer === value ? '' : value)}>
+                <Cb on={r.cost_payer === value} label={`${r.supplier_id} 운송비 부담자 ${label}`}
+                  onClick={() => change(r.supplier_id, 'cost_payer', r.cost_payer === value ? '' : value)} />{label}
+              </label>)}
+            </div></td>
           </tr>)}</tbody></table></div>
         {rows?.length === 0 && <div className="empty">협력사 번호가 있는 구매 행이 없습니다.</div>}
       </Panel>
