@@ -23,9 +23,11 @@ def build_verifier(data):
                         "사유 기록 시각": row.get("missing_reason_at"), "사유 출처": row.get("missing_reason_source")})
         assumptions = row.get("assumptions") or {}
         inputs = assumptions.get("inputs") or {}
-        formula_ready = row.get("method") in {"average_data", "supplier_specific"} and row.get("quantity") is not None and row.get("factor_kgco2e") is not None
-        recalc.append({"행 ID": row["id"], "수량": row["quantity"] if formula_ready else None,
-                       "단위": row["unit"] if formula_ready else None,
+        distance = row.get("method") == "distance_based"
+        quantity, unit = (row["activity_value"], row["activity_unit"]) if distance else (row["quantity"], row["unit"])
+        formula_ready = row.get("method") in {"average_data", "supplier_specific", "distance_based"} and quantity is not None and row.get("factor_kgco2e") is not None
+        recalc.append({"행 ID": row["id"], "수량": quantity if formula_ready else None,
+                       "단위": unit if formula_ready else None,
                        "계수값": row["factor_kgco2e"] if formula_ready else None,
                        "계수단위": row["factor_unit"] if formula_ready else None,
                        "환율": inputs.get("fx_krw_per_usd"), "환율 출처": inputs.get("fx_source"),

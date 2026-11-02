@@ -34,6 +34,8 @@ const sampleLines = () => [
   mk(12, '폴리이미드 필름', 'S-006', 154, 'm²', 15400000, 'needs_naics'),
   mk(13, '폐기 구매품', 'S-009', 1, '건', 3000000, 'excluded_error', { findings: [{ rule_id: 'Q01_missing_quantity', severity: 'error', message: '필수 수량 정보가 없어 계산에서 제외되었습니다.' }] }),
   mk(14, '시험 장비', 'S-010', 2, '개', 100, 'excluded_error', { period: '2024-01', classification: { category: 'cat2', reason: '고정자산', warnings: [] }, capital: { input: {}, pcf: null }, calculation_errors: ['취득연도와 제품 자료 또는 지출 경로를 확인하세요'] }),
+  mk(15, '부품 트럭 운송', 'S-011', 1, '건', 100000, 'needs_naics', { classification: { category: 'cat4', reason: '제3자 운송', warnings: [] }, transport: { input: {}, storage: false } }),
+  mk(16, '창고 보관', 'S-011', 1, '건', 50000, 'needs_naics', { classification: { category: 'cat4', reason: '보관', warnings: [] }, transport: { input: {}, storage: true } }),
 ]
 
 let linesByBatch = new Map([[1, sampleLines()]])
@@ -65,8 +67,9 @@ const handlers = [
   }],
   ['get', /^\/batches\/(\d+)\/lines$/, (p, id) => ok({ confirmed: Boolean(confirmation?.confirmed), lines: lines(id).filter((l) => !p.status || l.status === p.status) })],
   ['post', /^\/lines\/(\d+)\/classification$/, setClassification],
-  ['get', /^\/factors\/search$/, () => ok([{ id: 100, name: '시험 장비 평균 (합성)', source: 'synthetic', version: 'v1', unit: '개', kgco2e: 7, scope: 'product' }])],
+  ['get', /^\/factors\/search$/, (p) => p.scope === 'transport' ? ok([{ id: 200, name: '트럭 (합성)', source: 'synthetic', version: 'v1', unit: 'ton.km', kgco2e: 0.192419625, scope: 'transport' }]) : ok([{ id: 100, name: '시험 장비 평균 (합성)', source: 'synthetic', version: 'v1', unit: '개', kgco2e: 7, scope: 'product' }])],
   ['post', /^\/lines\/(\d+)\/capital-input$/, saveCapital],
+  ['post', /^\/lines\/(\d+)\/transport-input$/, saveTransport],
   ['get', /^\/lines\/(\d+)\/capital-factor-confirmation$/, () => ok(null)],
   ['get', /^\/lines\/(\d+)\/form-options$/, formOptions],
   ['post', /^\/lines\/(\d+)\/form$/, chooseForm],
@@ -161,6 +164,20 @@ function setReviewed(l, user) {
   l.status = 'reviewed'; l.reviewed_by = user
 }
 
+function saveTransport(_p, id, body) {
+  const l = findLine(id)
+  if (l?.classification?.category !== 'cat4' || !body.user?.trim()) return fail(400, 'Cat.4 행과 확인자가 필요합니다')
+  if (!['auto', 'distance_based', 'spend_based'].includes(body.method)) return fail(400, '연료 기반·하이브리드·공급사 특정은 미지원입니다')
+  const distance = body.method === 'distance_based' || (body.method === 'auto' && body.factor_id != null)
+  if (distance && l.transport.storage) return fail(400, '보관 행은 지출 기반만 지원합니다')
+  if (distance && !(body.mass_t > 0 && body.distance_km > 0 && body.factor_id === 200)) return fail(400, '질량·거리는 양수, 계수는 t·km 운송 계수여야 합니다')
+  l.transport = { ...l.transport, input: body }
+  l.calculation = distance ? calc('distance_based', body.mass_t * body.distance_km * 0.192419625, `${body.mass_t} t × ${body.distance_km} km × 0.192419625 kgCO2e/t·km`)
+    : l.naics_code ? calc('spend_based', 120000, '예시 지출 추정') : null
+  l.status = l.calculation ? 'needs_review' : 'needs_naics'
+  confirmation = null
+  return ok({ changed_line_ids: [l.id] })
+}
 function saveCapital(_p, id, body) {
   const l = findLine(id)
   const batch = batches.find(b => lines(b.id).includes(l))

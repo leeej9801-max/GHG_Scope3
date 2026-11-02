@@ -11,7 +11,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from app.db.connection import conninfo
-from app.pipeline import confirm, review, run, classification, capital
+from app.pipeline import confirm, review, run, classification, capital, transport
 from app.pipeline.forms import form_check
 from app.matching.embedder import OllamaEmbedder
 from app.matching.naics_search import search_naics as find_naics
@@ -39,6 +39,13 @@ class CapitalBody(BaseModel):
     period_reason: str = ''
     source: str = ''
     boundary: Literal['','cradle_to_gate','full_lifecycle','unknown'] = ''
+    factor_id: int | None = Field(default=None, gt=0)
+
+class TransportBody(BaseModel):
+    method: Literal['auto','distance_based','spend_based'] = 'auto'
+    user: str = Field(min_length=1)
+    mass_t: float | None = None
+    distance_km: float | None = None
     factor_id: int | None = Field(default=None, gt=0)
 
 class UserBody(BaseModel):
@@ -184,6 +191,8 @@ def list_lines(batch_id: int, status: str | None = None):
             output[-1]["classification"] = classification[0] if classification else None
             if (classification[0] or {}).get('category') == 'cat2':
                 output[-1]['capital'] = capital.state(conn, lid)
+            if (classification[0] or {}).get('category') == 'cat4':
+                output[-1]['transport'] = {**transport.state(conn, lid), 'storage': transport.is_storage(row[2])}
             output[-1]['period'] = conn.execute('SELECT period FROM purchase_line WHERE id=%s', (lid,)).fetchone()[0]
             output[-1]['calculation_errors'] = [r[0]['error'] for r in conn.execute("SELECT payload FROM evidence WHERE purchase_line_id=%s AND kind='calc' AND payload ? 'error' ORDER BY id", (lid,))]
         output_state=confirm.check_confirmation(conn,batch_id)
@@ -192,16 +201,22 @@ def list_lines(batch_id: int, status: str | None = None):
 
 
 @router.get('/factors/search')
-def search_product_factors(q: str):
+def search_product_factors(q: str = '', scope: Literal['product','transport'] = 'product'):
     def query(conn):
-        rows = conn.execute("SELECT id,name,source,version,unit,kgco2e,scope FROM factor WHERE scope='product' AND name ILIKE %s ORDER BY id DESC LIMIT 50", ('%' + q + '%',))
-        return [dict(zip(('id','name','source','version','unit','kgco2e','scope'), row)) for row in rows]
+        rows = conn.execute("SELECT id,name,source,version,unit,kgco2e,scope FROM factor WHERE scope=%s AND name ILIKE %s ORDER BY id DESC LIMIT 200", (scope, '%' + q + '%'))
+        found = [dict(zip(('id','name','source','version','unit','kgco2e','scope'), row)) for row in rows]
+        # 운송 계수는 사용 가능한 t·km 계수만 보인다(값 없음·kg.km·pkm 제외).
+        return [f for f in found if f['kgco2e'] is not None and transport.normalize_unit(f['unit']) == 't.km'] if scope == 'transport' else found
     return _call(query)
 
 
 @router.post('/lines/{line_id}/capital-input')
 def capital_input(line_id: int, body: CapitalBody):
     return _call(capital.save, line_id, body.model_dump())
+
+@router.post('/lines/{line_id}/transport-input')
+def transport_input(line_id: int, body: TransportBody):
+    return _call(transport.save, line_id, body.model_dump())
 
 @router.get('/lines/{line_id}/capital-factor-confirmation')
 def capital_factor_confirmation(line_id: int, factor_id: int):

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import api from '@/api/client'
 import CapitalInputs from '@/components/CapitalInputs'
+import TransportInputs from '@/components/TransportInputs'
 import { ErrorNotice, Icon, Modal, Notice, Tag } from '@/components/ui'
 import { calcOf, num, tonnes } from '@/lib/format'
 import { BASIS, CATEGORIES, METHODS, RULES, SOURCES, STATUS, term } from '@/lib/terms'
@@ -116,6 +117,8 @@ function RowBody({ lines, index, setIndex, batchId, reportYear, user, refresh, n
       </>}>
       <div className="mb gap24" style={{ padding: 0 }}>
         <ErrorNotice error={error} />
+        {line.classification?.category === 'cat4' && <TransportInputs line={line} user={user} busy={busy}
+          save={payload => act(async () => { await api.post(`/lines/${line.id}/transport-input`, payload); await recalc() }, '운송·보관 입력을 저장하고 다시 계산했습니다')} />}
         {line.classification?.category === 'cat2' && <CapitalInputs line={line} year={reportYear} user={user} busy={busy}
           save={payload => act(async () => { await api.post(`/lines/${line.id}/capital-input`, payload); await recalc() }, '자본재 확인을 저장하고 다시 계산했습니다')} />}
         {line.classification && <section><h3 className="h3">카테고리 분류</h3>

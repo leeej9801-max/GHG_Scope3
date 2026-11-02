@@ -104,7 +104,7 @@ def test_transport_api_pipeline_exclusion_and_hash_invalidation(pipeline_db, tmp
     rows = client.get(f"/batches/{batch}/lines").json()["lines"]
     assert [r["classification"]["category"] for r in rows] == ["cat1", "cat2", "cat4", "undecided"]
     assert rows[1]["status"] == "excluded_error"  # Cat.2 needs acquisition and suitability confirmation.
-    assert rows[2]["status"] == "excluded_category"
+    assert rows[2]["status"] == "needs_naics"
     assert rows[3]["calculation"] is None
     review.input_supplier(conn, lids[1], "pcf", {"kgco2e":3,"unit":"kg"})
     assert conn.execute("SELECT status FROM line_review WHERE purchase_line_id=%s", (lids[1],)).fetchone() == ("needs_review",)
@@ -128,7 +128,7 @@ def test_transport_api_pipeline_exclusion_and_hash_invalidation(pipeline_db, tmp
 def test_other_categories_do_not_block_cat1_confirmation(pipeline_db, tmp_path, monkeypatch):
     conn, _ = pipeline_db
     batch = purchases(conn, tmp_path, ["N", "Y", "N", "N"])
-    classification.save_transport(conn, batch, [{"supplier_id":"S2","transport_party":"third","cost_payer":"self"}])
+    classification.save_transport(conn, batch, [{"supplier_id":"S2","transport_party":"own","cost_payer":"self"}])
     monkeypatch.setattr(run, "match_item", lambda *a, **k: MatchResult("matched", "matched"))
     conn.execute("INSERT INTO line_input(purchase_line_id,kind,payload) SELECT id,'pcf',%s FROM purchase_line WHERE batch_id=%s", (Jsonb({"kgco2e":3,"unit":"kg"}), batch))
     run.run_pipeline(conn, batch, object())
@@ -141,7 +141,7 @@ def test_other_categories_do_not_block_cat1_confirmation(pipeline_db, tmp_path, 
     assert not any(confirm.blockers(conn, batch)["counts"].values())
     assert confirm.confirm_category(conn, batch, "approver")["confirmed"]
     assert confirm.check_confirmation(conn, batch)["confirmed"]
-    assert classification.save_transport(conn, batch, [{"supplier_id":"S2","transport_party":"third","cost_payer":"self"}]) == {"batch_ids":[]}
+    assert classification.save_transport(conn, batch, [{"supplier_id":"S2","transport_party":"own","cost_payer":"self"}]) == {"batch_ids":[]}
     assert confirm.check_confirmation(conn, batch)["confirmed"]
     from app.export.collect import collect_batch
     data = collect_batch(conn, batch)

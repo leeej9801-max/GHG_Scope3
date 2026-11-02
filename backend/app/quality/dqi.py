@@ -58,7 +58,7 @@ def score_dqi(
     method_key = str(method or "").strip().casefold()
     if method_key in {"supplier_specific", "supplier-specific", "공급사 특정"}:
         technology = _score("매우 좋음", "공급사 특정 방법을 사용했습니다.")
-    elif method_key in {"average_data", "average-data", "평균 데이터", "평균데이터"}:
+    elif method_key in {"average_data", "distance_based", "average-data", "평균 데이터", "평균데이터"}:
         if similar is True:
             technology = _score("보통", "평균 데이터 계수에 유사 매칭을 사용했습니다.")
         else:

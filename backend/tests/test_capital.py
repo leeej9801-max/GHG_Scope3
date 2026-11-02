@@ -55,7 +55,7 @@ def test_mixed_methods_year_review_confirmation_and_exports(pipeline_db, tmp_pat
     answers = conn.execute('SELECT purchase_line_id,method,kgco2e FROM calc_line ORDER BY purchase_line_id').fetchall()
     assert answers == [(ids[0],'supplier_specific',6), (ids[1],'supplier_specific',6), (ids[2],'average_data',14), (ids[3],'spend_based',50)]
     assert conn.execute('SELECT status FROM line_review WHERE purchase_line_id=%s',(ids[4],)).fetchone()[0] == 'excluded_category'
-    assert review.mark_reviewed_bulk(conn,ids,'tester')['skipped'] == [{'line_id':ids[4],'reason':'Cat.1·2 밖으로 분류된 행은 검토·확정 대상이 아닙니다'}]
+    assert review.mark_reviewed_bulk(conn,ids,'tester')['skipped'] == [{'line_id':ids[4],'reason':'Cat.1·2·4 밖으로 분류된 행은 검토·확정 대상이 아닙니다'}]
     confirm.confirm_category(conn,batch,'tester')
     data = collect_batch(conn,batch)
     report = build_report(data)

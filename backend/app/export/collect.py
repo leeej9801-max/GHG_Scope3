@@ -34,7 +34,7 @@ def collect_batch(conn, batch_id: int) -> BatchData | None:
         "mc.judgment,mc.path,mc.confidence,mc.candidates,mr.reason,mr.recorded_by,mr.recorded_at,mr.source "
         "FROM purchase_line p JOIN line_review r ON r.purchase_line_id=p.id "
         "LEFT JOIN LATERAL (SELECT * FROM calc_line WHERE purchase_line_id=p.id ORDER BY id DESC LIMIT 1) c ON true "
-        "LEFT JOIN factor f ON f.id=COALESCE(c.factor_id,r.selected_factor_id) AND (c.method='average_data' OR c.method IS NULL) "
+        "LEFT JOIN factor f ON f.id=COALESCE(c.factor_id,r.selected_factor_id) AND (c.method IN ('average_data','distance_based') OR c.method IS NULL) "
         "LEFT JOIN LATERAL (SELECT source,version,title,kgco2e_per_usd,usd_year FROM spend_factor WHERE naics_code=r.naics_code ORDER BY id DESC LIMIT 1) sf ON c.method='spend_based' "
         "LEFT JOIN LATERAL (SELECT payload FROM line_input WHERE purchase_line_id=p.id AND kind='pcf') pcf ON c.method='supplier_specific' "
         "LEFT JOIN LATERAL (SELECT payload->>'judgment' judgment,payload->>'path' path,payload->>'confidence' confidence,payload->'candidates' candidates FROM evidence WHERE purchase_line_id=p.id AND kind='match' ORDER BY id DESC LIMIT 1) mc ON true "
