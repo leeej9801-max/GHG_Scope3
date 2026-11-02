@@ -14,7 +14,7 @@ def _line(conn, line_id):
 
 def _invalidate_line(conn, line_id, status):
     conn.execute("DELETE FROM calc_line WHERE purchase_line_id=%s", (line_id,))
-    conn.execute("UPDATE line_review SET status=CASE WHEN EXISTS (SELECT 1 FROM purchase_line WHERE id=%s AND classification->>'category' NOT IN ('cat1','cat2')) THEN 'excluded_category' ELSE %s END,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE purchase_line_id=%s", (line_id,status,line_id))
+    conn.execute("UPDATE line_review SET status=CASE WHEN EXISTS (SELECT 1 FROM purchase_line WHERE id=%s AND classification->>'category' NOT IN ('cat1','cat2','cat4')) THEN 'excluded_category' ELSE %s END,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE purchase_line_id=%s", (line_id,status,line_id))
 
 
 def _top_candidate(conn, line_id):
@@ -63,7 +63,7 @@ def mark_reviewed(conn, line_id, user):
     if not row:
         raise ValueError(f"구매 행을 찾을 수 없습니다: {line_id}")
     if row[0] == "excluded_category":
-        raise ValueError("Cat.1·2 밖으로 분류된 행은 검토·확정 대상이 아닙니다")
+        raise ValueError("Cat.1·2·4 밖으로 분류된 행은 검토·확정 대상이 아닙니다")
     if row[0] in {"needs_form","needs_naics"}:
         raise ValueError(f"{row[0]} 상태를 먼저 해소해야 합니다")
     calc = conn.execute('SELECT kgco2e,assumptions FROM calc_line WHERE purchase_line_id=%s ORDER BY id DESC LIMIT 1', (line_id,)).fetchone()

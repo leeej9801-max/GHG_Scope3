@@ -1,5 +1,6 @@
 """Import and calculate purchase rows using the shared deterministic modules."""
 import csv
+from dataclasses import replace
 from pathlib import Path
 
 from psycopg.types.json import Jsonb
@@ -67,6 +68,11 @@ def _calculate(conn, line, review, decision, factor, report_year, price_index=No
         factor = {**data, "id": None}
     elif method == "average_data":
         result = calc_average_data(float(line["quantity"]), line["unit"], float(factor["kgco2e"]), factor["unit"])
+    elif method == "distance_based":
+        from app.pipeline.transport import state as transport_state
+        record = transport_state(conn, line["id"])["input"]
+        tkm = float(record["mass_t"]) * float(record["distance_km"])
+        result = replace(calc_average_data(tkm, "t.km", float(factor["kgco2e"]), "t.km"), method="distance_based")
     elif method == "hybrid":
         payload = conn.execute("SELECT payload FROM line_input WHERE purchase_line_id=%s AND kind='hybrid'", (line["id"],)).fetchone()[0]
         materials = [Activity(**x) for x in payload.get("materials", [])]
@@ -84,10 +90,10 @@ def _calculate(conn, line, review, decision, factor, report_year, price_index=No
         factor = {"id": None, "name": review["naics_code"], "source": spend[3], "version": spend[4], "unit": "USD", "kgco2e": spend[1]}
     else:
         return None
-    dqi = score_dqi(factor, method, False if method == "average_data" else None, report_year,
+    dqi = score_dqi(factor, method, False if method in {"average_data", "distance_based"} else None, report_year,
                     completeness="좋음" if result.complete else "정보 필요")
     conn.execute("INSERT INTO calc_line (purchase_line_id,method,activity_value,activity_unit,factor_id,kgco2e,dqi,assumptions) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
-                 (line["id"], method, line.get("quantity") if method in {"average_data", "supplier_specific"} else line.get("amount"), line.get("unit"), factor.get("id") if factor else None, result.kgco2e, Jsonb(dqi), Jsonb({"inputs":result.inputs,"assumptions":result.assumptions,"complete":result.complete,"missing":result.missing,"formula":result.formula})))
+                 (line["id"], method, result.inputs["quantity"] if method == "distance_based" else line.get("quantity") if method in {"average_data", "supplier_specific"} else line.get("amount"), "t.km" if method == "distance_based" else line.get("unit"), factor.get("id") if factor else None, result.kgco2e, Jsonb(dqi), Jsonb({"inputs":result.inputs,"assumptions":result.assumptions,"complete":result.complete,"missing":result.missing,"formula":result.formula})))
     _evidence(conn, line["id"], "calc", {"method":method,"formula":result.formula,"inputs":result.inputs,"assumptions":result.assumptions,"complete":result.complete,"missing":result.missing})
     return result
 
@@ -114,7 +120,7 @@ def run_pipeline(conn, batch_id, embedder, price_index=None):
                                    "transport_party":line["transport_party"], "cost_payer":line["cost_payer"]})
         classification = with_manual(classification, manual_for(conn, line["id"]))
         conn.execute("UPDATE purchase_line SET classification=%s WHERE id=%s", (Jsonb(classification),line["id"]))
-        if classification["category"] not in {"cat1", "cat2"}:
+        if classification["category"] not in {"cat1", "cat2", "cat4"}:
             conn.execute("UPDATE line_review SET status='excluded_category',reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE purchase_line_id=%s", (line["id"],))
             continue
         category_lines.append(line)
@@ -150,6 +156,29 @@ def run_pipeline(conn, batch_id, embedder, price_index=None):
                     status = 'reviewed'
                 conn.execute("UPDATE line_review SET status=%s,reviewed_by=CASE WHEN %s='reviewed' THEN reviewed_by ELSE NULL END,reviewed_at=CASE WHEN %s='reviewed' THEN reviewed_at ELSE NULL END WHERE purchase_line_id=%s", (status,status,status,line['id']))
                 factor_meta[str(line['id'])] = factor if method == 'average_data' else {}
+                continue
+            if classification['category'] == 'cat4':
+                from app.pipeline.transport import distance_ready, is_storage, state as transport_state
+                from app.methods.decide import Decision
+                record = transport_state(conn, line['id'])['input']
+                preference = record.get('method', 'auto')
+                factor = distance_ready(conn, record)
+                if is_storage(line['item_name']):
+                    method = 'spend_based'
+                elif preference == 'distance_based':
+                    if not factor:
+                        raise ValueError('거리 기반 입력(질량·거리·t·km 운송수단 계수)이 불완전합니다: 입력을 고치거나 지출 기반을 선택하세요')
+                    method = preference
+                else:
+                    method = 'distance_based' if preference == 'auto' and factor else 'spend_based'
+                decision = Decision(method, 'Cat.4: 거리 기반 또는 지출 기반만 지원. 연료·하이브리드·공급사 특정 미지원', [])
+                _evidence(conn, line['id'], 'method', {'method': method, 'reason': decision.reason, 'transport': record})
+                result = _calculate(conn, line, review, decision, factor, year, price_index)
+                status = 'needs_naics' if result is None else 'needs_review'
+                if review['status'] == 'reviewed' and status == 'needs_review':
+                    status = 'reviewed'
+                conn.execute("UPDATE line_review SET status=%s,updated_at=now(),reviewed_by=CASE WHEN %s='reviewed' THEN reviewed_by ELSE NULL END,reviewed_at=CASE WHEN %s='reviewed' THEN reviewed_at ELSE NULL END WHERE purchase_line_id=%s", (status,status,status,line['id']))
+                factor_meta[str(line['id'])] = {}  # Q06/Q07 are Cat.1 product-factor rules
                 continue
             matched = match_item(line["item_name"], conn=conn, embedder=embedder)
             for candidate in matched.candidates:
