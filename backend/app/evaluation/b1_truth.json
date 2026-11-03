@@ -1,14 +1,245 @@
 {
-  "oxygen": {"names": ["산소"], "source": "S019 참고8; e1_official_table.csv"},
-  "nitrogen": {"names": ["질소"], "source": "S019 참고8; e1_official_table.csv"},
-  "hydrogen": {"names": ["수소"], "source": "S019 참고8; e1_official_table.csv"},
-  "argon": {"names": ["아르곤"], "source": "S019 참고8; e1_official_table.csv"},
-  "glass": {"names": ["강화유리", "유리면", "판유리"], "source": "S019 참고8; e1_official_table.csv"},
-  "aluminum": {"names": ["알루미늄 박", "알루미늄 판", "알루미늄 빌렛(A6061, A6063)", "알루미늄주괴(재활용원료)", "알루미늄칩(재활용원료)", "알루미늄화성박"], "source": "S019 참고8; e1_official_table.csv"},
-  "copper": {"names": ["구리"], "source": "S019 참고8; e1_official_table.csv"},
-  "hdpe": {"names": ["고밀도 폴리에틸렌", "고밀도 폴리에틸렌 필름 원지"], "source": "S019 참고8; e1_official_table.csv"},
-  "pcb": {"names": ["경성 인쇄회로기판", "연성 인쇄회로기판"], "source": "S019 참고8; e1_official_table.csv"},
-  "pvc": {"names": [], "source": "S048 및 국가 LCI 제품 계수 대조 범위; ADR0004 결정3; T07 점검"},
-  "sf6": {"names": [], "source": "S019 연결 계수는 공정 계수; 제품 계수 제외; ADR0004"},
-  "wf6": {"names": [], "source": "국가 LCI 및 S048 대조 범위; ADR0004 결정3"}
+  "oxygen": {
+    "names": [
+      "산소"
+    ],
+    "source": "S019 참고8; e1_official_table.csv"
+  },
+  "nitrogen": {
+    "names": [
+      "질소"
+    ],
+    "source": "S019 참고8; e1_official_table.csv"
+  },
+  "hydrogen": {
+    "names": [
+      "수소"
+    ],
+    "source": "S019 참고8; e1_official_table.csv"
+  },
+  "argon": {
+    "names": [
+      "아르곤"
+    ],
+    "source": "S019 참고8; e1_official_table.csv"
+  },
+  "glass": {
+    "names": [
+      "강화유리",
+      "유리면",
+      "판유리"
+    ],
+    "source": "S019 참고8; e1_official_table.csv"
+  },
+  "aluminum": {
+    "names": [
+      "알루미늄 박",
+      "알루미늄 판",
+      "알루미늄 빌렛(A6061, A6063)",
+      "알루미늄주괴(재활용원료)",
+      "알루미늄칩(재활용원료)",
+      "알루미늄화성박"
+    ],
+    "source": "S019 참고8; e1_official_table.csv"
+  },
+  "copper": {
+    "names": [
+      "구리"
+    ],
+    "source": "S019 참고8; e1_official_table.csv"
+  },
+  "hdpe": {
+    "names": [
+      "고밀도 폴리에틸렌",
+      "고밀도 폴리에틸렌 필름 원지"
+    ],
+    "source": "S019 참고8; e1_official_table.csv"
+  },
+  "pcb": {
+    "names": [
+      "경성 인쇄회로기판",
+      "연성 인쇄회로기판"
+    ],
+    "source": "S019 참고8; e1_official_table.csv"
+  },
+  "pvc": {
+    "names": [],
+    "source": "S048 및 국가 LCI 제품 계수 대조 범위; ADR0004 결정3; T07 점검"
+  },
+  "sf6": {
+    "names": [],
+    "source": "S019 연결 계수는 공정 계수; 제품 계수 제외; ADR0004"
+  },
+  "wf6": {
+    "names": [],
+    "source": "국가 LCI 및 S048 대조 범위; ADR0004 결정3"
+  },
+  "chlorine": {
+    "names": [
+      "염소"
+    ],
+    "source": "S048 CSV line 93; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "ammonia": {
+    "names": [
+      "암모니아"
+    ],
+    "source": "S048 CSV line 84; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "nickel": {
+    "names": [
+      "니켈"
+    ],
+    "source": "S048 CSV line 32; 원료 및 에너지 생산; 금속; unit=kg"
+  },
+  "stainless": {
+    "names": [
+      "스테인레스강"
+    ],
+    "source": "S048 CSV line 33; 원료 및 에너지 생산; 금속; unit=kg"
+  },
+  "lead": {
+    "names": [
+      "납"
+    ],
+    "source": "S048 CSV line 31; 원료 및 에너지 생산; 금속; unit=kg"
+  },
+  "zinc": {
+    "names": [
+      "아연"
+    ],
+    "source": "S048 CSV line 34; 원료 및 에너지 생산; 금속; unit=kg"
+  },
+  "carbon_steel": {
+    "names": [
+      "탄소강"
+    ],
+    "source": "S048 CSV line 41; 원료 및 에너지 생산; 금속; unit=kg"
+  },
+  "brass_rod": {
+    "names": [
+      "황동봉"
+    ],
+    "source": "S048 CSV line 43; 원료 및 에너지 생산; 금속; unit=kg"
+  },
+  "ferrite": {
+    "names": [
+      "페라이트 마그네트"
+    ],
+    "source": "S048 CSV line 42; 원료 및 에너지 생산; 금속; unit=kg"
+  },
+  "methanol": {
+    "names": [
+      "메탄올"
+    ],
+    "source": "S048 CSV line 59; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "benzene": {
+    "names": [
+      "벤젠"
+    ],
+    "source": "S048 CSV line 63; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "butane": {
+    "names": [
+      "부탄"
+    ],
+    "source": "S048 CSV line 64; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "styrene": {
+    "names": [
+      "스티렌"
+    ],
+    "source": "S048 CSV line 75; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "aniline": {
+    "names": [
+      "아닐린"
+    ],
+    "source": "S048 CSV line 79; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "naphtha": {
+    "names": [
+      "나프타"
+    ],
+    "source": "S048 CSV line 55; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "nitrobenzene": {
+    "names": [
+      "니트로벤젠"
+    ],
+    "source": "S048 CSV line 57; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "sodium_silicate": {
+    "names": [
+      "규산나트륨"
+    ],
+    "source": "S048 CSV line 53; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "sodium_carbonate": {
+    "names": [
+      "소다회"
+    ],
+    "source": "S048 CSV line 72; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "calcium_carbonate": {
+    "names": [
+      "경질탄산칼슘"
+    ],
+    "source": "S048 CSV line 51; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "calcium_oxide": {
+    "names": [
+      "산화칼슘"
+    ],
+    "source": "S048 CSV line 71; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "calcium_hydroxide": {
+    "names": [
+      "수산화칼슘"
+    ],
+    "source": "S048 CSV line 73; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "zinc_oxide": {
+    "names": [
+      "산화아연"
+    ],
+    "source": "S048 CSV line 69; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "iron_oxide": {
+    "names": [
+      "산화철"
+    ],
+    "source": "S048 CSV line 70; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "silica": {
+    "names": [
+      "규사"
+    ],
+    "source": "S048 CSV line 52; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "potassium_hydroxide": {
+    "names": [
+      "가성칼륨"
+    ],
+    "source": "S048 CSV line 50; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "hydrogen_fluoride": {
+    "names": [
+      "불화수소"
+    ],
+    "source": "S048 CSV line 66; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "bisphenol_a": {
+    "names": [
+      "비스페놀-A"
+    ],
+    "source": "S048 CSV line 67; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  },
+  "dimethyl_terephthalate": {
+    "names": [
+      "디메틸테레프탈레이트"
+    ],
+    "source": "S048 CSV line 58; 원료 및 에너지 생산; 기초화학물질; unit=kg"
+  }
 }

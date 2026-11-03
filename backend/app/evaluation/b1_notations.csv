@@ -1,109 +1,121 @@
 case_id,truth_id,query,dictionary
 001,oxygen,산소,out
-002,oxygen,산소 가스,out
-003,oxygen,고순도 산소,out
-004,oxygen,O2,in
-005,oxygen,O2 gas,in
-006,oxygen,산소 실린더,out
-007,oxygen,산소가스,out
-008,oxygen,산소 원료,out
-009,oxygen,산소 가스(O₂),out
-010,nitrogen,질소,out
-011,nitrogen,질소 가스,out
-012,nitrogen,고순도 질소,out
-013,nitrogen,N2,in
-014,nitrogen,N2 gas,in
-015,nitrogen,질소 실린더,out
-016,nitrogen,질소가스,out
-017,nitrogen,질소 원료,out
-018,nitrogen,질소 가스(N₂),out
-019,hydrogen,수소,out
-020,hydrogen,수소 가스,out
-021,hydrogen,고순도 수소,out
-022,hydrogen,H2,in
-023,hydrogen,H2 gas,in
-024,hydrogen,수소 실린더,out
-025,hydrogen,수소가스,out
-026,hydrogen,수소 원료,out
-027,hydrogen,수소 가스(H₂),out
-028,argon,아르곤,out
-029,argon,아르곤 가스,out
-030,argon,고순도 아르곤,out
-031,argon,Ar,in
-032,argon,Ar gas,in
-033,argon,아르곤 실린더,out
-034,argon,아르곤가스,out
-035,argon,아르곤 원료,out
-036,argon,Ar 가스,in
-037,glass,유리,out
-038,glass,유리 소재,out
-039,glass,판 유리,out
-040,glass,강화 유리,out
-041,glass,glass,out
-042,glass,유리 원판,out
-043,glass,유리 원료,out
-044,glass,유리 구매,out
-045,glass,유리 자재,out
-046,aluminum,알루미늄,out
-047,aluminum,알루미늄 소재,out
-048,aluminum,알루미늄 판재,out
-049,aluminum,알미늄,out
-050,aluminum,Al 판,out
-051,aluminum,aluminium,out
-052,aluminum,알루미늄 원료,out
-053,aluminum,알루미늄 구매,out
-054,aluminum,알루미늄 자재,out
-055,copper,구리,out
-056,copper,구리 소재,out
-057,copper,구리 원료,out
-058,copper,Cu,out
-059,copper,Cu 소재,out
-060,copper,copper,out
-061,copper,구리 구매,out
-062,copper,구리 자재,out
-063,copper,Cu 원료,out
-064,hdpe,HDPE,in
-065,hdpe,HDPE 소재,in
-066,hdpe,고밀도 폴리에틸렌,out
-067,hdpe,고밀도PE,out
-068,hdpe,고밀도 PE,out
-069,hdpe,HDPE 수지,in
-070,hdpe,고밀도 폴리에틸렌 원료,out
-071,hdpe,고밀도 폴리에틸렌 구매,out
-072,hdpe,HDPE 원료,in
-073,pcb,인쇄회로기판,out
-074,pcb,인쇄 회로 기판,out
-075,pcb,PCB,out
-076,pcb,PCB 구매,out
-077,pcb,PCB 자재,out
-078,pcb,printed circuit board,out
-079,pcb,인쇄회로기판 구매,out
-080,pcb,인쇄회로기판 자재,out
-081,pcb,PCB 기판,out
-082,pvc,PVC,out
-083,pvc,PVC 수지,out
-084,pvc,PVC 소재,out
-085,pvc,폴리염화비닐,out
-086,pvc,폴리염화비닐 수지,out
-087,pvc,폴리염화비닐 원료,out
-088,pvc,PVC 구매,out
-089,pvc,PVC 자재,out
-090,pvc,PVC 원료,out
-091,sf6,SF6,out
-092,sf6,SF6 가스,out
-093,sf6,SF6 실린더,out
-094,sf6,육불화황,out
-095,sf6,육불화황 가스,out
-096,sf6,육불화황 원료,out
-097,sf6,SF6 구매,out
-098,sf6,SF6 자재,out
-099,sf6,SF6 원료,out
-100,wf6,WF6,out
-101,wf6,WF6 가스,out
-102,wf6,WF6 실린더,out
-103,wf6,육불화텅스텐,out
-104,wf6,육불화텅스텐 가스,out
-105,wf6,육불화텅스텐 원료,out
-106,wf6,WF6 구매,out
-107,wf6,WF6 자재,out
-108,wf6,WF6 원료,out
+002,oxygen,O2,in
+003,oxygen,산소 가스(O₂),out
+004,nitrogen,질소,out
+005,nitrogen,N2,in
+006,nitrogen,질소가스,out
+007,hydrogen,수소,out
+008,hydrogen,H2,in
+009,hydrogen,수소 실린더,out
+010,argon,아르곤,out
+011,argon,Ar,in
+012,argon,Ar gas,in
+013,glass,유리,out
+014,glass,강화 유리,out
+015,glass,유리 소재,out
+016,aluminum,알루미늄,out
+017,aluminum,Al 판,out
+018,aluminum,알미늄,out
+019,copper,구리,out
+020,copper,Cu,out
+021,copper,Cu 소재,out
+022,hdpe,HDPE,in
+023,hdpe,고밀도PE,out
+024,hdpe,HDPE 수지,in
+025,pcb,인쇄회로기판,out
+026,pcb,PCB,out
+027,pcb,printed circuit board,out
+028,pvc,PVC,out
+029,pvc,폴리염화비닐,out
+030,pvc,PVC 수지,out
+031,sf6,SF6,out
+032,sf6,육불화황,out
+033,sf6,SF6 가스,out
+034,wf6,WF6,out
+035,wf6,육불화텅스텐,out
+036,wf6,WF6 실린더,out
+037,chlorine,염소,out
+038,chlorine,염소 구매,out
+039,chlorine,염소 소재,out
+040,ammonia,암모니아,out
+041,ammonia,암모니아 구매,out
+042,ammonia,암모니아 소재,out
+043,nickel,니켈,out
+044,nickel,니켈 구매,out
+045,nickel,니켈 소재,out
+046,stainless,스테인레스강,out
+047,stainless,스테인레스강 구매,out
+048,stainless,스테인레스강 소재,out
+049,lead,납,out
+050,lead,납 구매,out
+051,lead,납 소재,out
+052,zinc,아연,out
+053,zinc,아연 구매,out
+054,zinc,아연 소재,out
+055,carbon_steel,탄소강,out
+056,carbon_steel,탄소강 구매,out
+057,carbon_steel,탄소강 소재,out
+058,brass_rod,황동봉,out
+059,brass_rod,황동봉 구매,out
+060,brass_rod,황동봉 소재,out
+061,ferrite,페라이트 마그네트,out
+062,ferrite,페라이트 마그네트 구매,out
+063,ferrite,페라이트 마그네트 소재,out
+064,methanol,메탄올,out
+065,methanol,메탄올 구매,out
+066,methanol,메탄올 소재,out
+067,benzene,벤젠,out
+068,benzene,벤젠 구매,out
+069,benzene,벤젠 소재,out
+070,butane,부탄,out
+071,butane,부탄 구매,out
+072,butane,부탄 소재,out
+073,styrene,스티렌,out
+074,styrene,스티렌 구매,out
+075,styrene,스티렌 소재,out
+076,aniline,아닐린,out
+077,aniline,아닐린 구매,out
+078,aniline,아닐린 소재,out
+079,naphtha,나프타,out
+080,naphtha,나프타 구매,out
+081,naphtha,나프타 소재,out
+082,nitrobenzene,니트로벤젠,out
+083,nitrobenzene,니트로벤젠 구매,out
+084,nitrobenzene,니트로벤젠 소재,out
+085,sodium_silicate,규산나트륨,out
+086,sodium_silicate,규산나트륨 구매,out
+087,sodium_silicate,규산나트륨 소재,out
+088,sodium_carbonate,소다회,out
+089,sodium_carbonate,소다회 구매,out
+090,sodium_carbonate,소다회 소재,out
+091,calcium_carbonate,경질탄산칼슘,out
+092,calcium_carbonate,경질탄산칼슘 구매,out
+093,calcium_carbonate,경질탄산칼슘 소재,out
+094,calcium_oxide,산화칼슘,out
+095,calcium_oxide,산화칼슘 구매,out
+096,calcium_oxide,산화칼슘 소재,out
+097,calcium_hydroxide,수산화칼슘,out
+098,calcium_hydroxide,수산화칼슘 구매,out
+099,calcium_hydroxide,수산화칼슘 소재,out
+100,zinc_oxide,산화아연,out
+101,zinc_oxide,산화아연 구매,out
+102,zinc_oxide,산화아연 소재,out
+103,iron_oxide,산화철,out
+104,iron_oxide,산화철 구매,out
+105,iron_oxide,산화철 소재,out
+106,silica,규사,out
+107,silica,규사 구매,out
+108,silica,규사 소재,out
+109,potassium_hydroxide,가성칼륨,out
+110,potassium_hydroxide,가성칼륨 구매,out
+111,potassium_hydroxide,가성칼륨 소재,out
+112,hydrogen_fluoride,불화수소,out
+113,hydrogen_fluoride,불화수소 구매,out
+114,hydrogen_fluoride,불화수소 소재,out
+115,bisphenol_a,비스페놀-A,out
+116,bisphenol_a,비스페놀-A 구매,out
+117,bisphenol_a,비스페놀-A 소재,out
+118,dimethyl_terephthalate,디메틸테레프탈레이트,out
+119,dimethyl_terephthalate,디메틸테레프탈레이트 구매,out
+120,dimethyl_terephthalate,디메틸테레프탈레이트 소재,out

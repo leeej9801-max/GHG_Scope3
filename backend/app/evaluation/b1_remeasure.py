@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import httpx
@@ -46,6 +47,10 @@ def load_set():
     rows = read_csv(SET)
     truths = json.loads(TRUTH.read_text(encoding="utf-8"))
     assert len(rows) >= 100
+    item_counts = Counter(row["truth_id"] for row in rows)
+    assert len(item_counts) >= 40
+    assert all(2 <= count <= 4 for count in item_counts.values())
+    assert set(item_counts) == set(truths)
     assert len({row["case_id"] for row in rows}) == len(rows)
     assert len({normalize(row["query"]) for row in rows}) == len(rows)
     assert all(row["truth_id"] in truths for row in rows)
@@ -75,6 +80,22 @@ def summarize(rows, truths, predictions):
         result["false_match"] = false_match
         result["absence_error"] = {"hits": false_none + false_match, "n": len(selected),
                                    "wilson": wilson(false_none + false_match, len(selected))}
+        items = defaultdict(list)
+        for row in selected:
+            items[row["truth_id"]].append(row)
+        factor_items = {key: variants for key, variants in items.items() if truths[key]["names"]}
+        item_result = {"items": len(items)}
+        for k in (1, 3):
+            hits = sum(all(set(predictions[row["case_id"]]["names"][:k]) & set(truths[key]["names"])
+                           for row in variants) for key, variants in factor_items.items())
+            item_result[f"top{k}"] = {"hits": hits, "n": len(factor_items), "wilson": wilson(hits, len(factor_items))}
+        item_result["false_none"] = sum(any(predictions[row["case_id"]]["none"] for row in variants)
+                                        for variants in factor_items.values())
+        item_result["false_match"] = sum(any(not predictions[row["case_id"]]["none"] for row in variants)
+                                         for key, variants in items.items() if not truths[key]["names"])
+        errors = item_result["false_none"] + item_result["false_match"]
+        item_result["absence_error"] = {"hits": errors, "n": len(items), "wilson": wilson(errors, len(items))}
+        result["by_item"] = item_result
         output[group] = result
     return output
 
@@ -115,7 +136,7 @@ def run(conn, embedder, *, out, max_calls=400, client=None):
     cache = out / "jev_cache"
     missing = [digest for digest in bodies if not (cache / f"{digest}.json").exists()]
     print(f"Jev 예상 요청: {len(bodies)}, 저장본 제외 신규 호출: {len(missing)}; 최대 {max_calls}", flush=True)
-    report = {"hashes": hashes, "basis": "합성 표기 변형; 공식 연결 계수 중 하나 허용",
+    report = {"hashes": hashes, "basis": "합성 표기 변형; S019 공식 연결 계수 또는 S048 제품 계수명",
               "a_absence_policy": "후보가 비면 none; 임베딩 단독에는 없음 판정기가 없다",
               "c_policy": "B의 none 판정을 유지하고 Jev 선택을 1위로 이동; 나머지 B 순서를 유지",
               "arms": {}, "ceilings": {}, "expected_requests": len(bodies), "new_calls": len(missing)}
@@ -143,6 +164,15 @@ def run(conn, embedder, *, out, max_calls=400, client=None):
                            (not gated or not predictions["B"][r["case_id"]]["none"]) for r in eligible)
                 report["ceilings"][str(k)][f"{group}_{'gate' if gated else 'retrieval'}"] = {
                     "hits": hits, "n": len(eligible), "wilson": wilson(hits, len(eligible))}
+                items = defaultdict(list)
+                for row in eligible:
+                    items[row["truth_id"]].append(row)
+                item_hits = sum(all(
+                    set(predictions["B"][row["case_id"]]["names"][:k]) & set(truths[key]["names"])
+                    and (not gated or not predictions["B"][row["case_id"]]["none"])
+                    for row in variants) for key, variants in items.items())
+                report["ceilings"][str(k)][f"{group}_{'gate' if gated else 'retrieval'}"]["by_item"] = {
+                    "hits": item_hits, "n": len(items), "wilson": wilson(item_hits, len(items))}
         arm = f"C-{k}"
         if not api_key:
             report["arms"][arm] = {"status": "미실행: TYPESAFE_API_KEY 없음"}
