@@ -27,6 +27,12 @@ def test_q01_missing_quantity_detects_empty_and_zero_only():
     assert "Q01_missing_quantity" not in _rule_ids([_line(quantity=1)])
 
 
+def test_q01_skips_cat4_cat6_but_not_cat1():
+    for cat in ("cat4", "cat6"):
+        assert "Q01_missing_quantity" not in _rule_ids([_line(quantity="", category=cat)])
+    assert "Q01_missing_quantity" in _rule_ids([_line(quantity="", category="cat1")])
+
+
 def test_q02_period_year():
     assert "Q02_period_out_of_year" in _rule_ids([_line(period="2023-12")])
     assert "Q02_period_out_of_year" not in _rule_ids([_line(period="2024-12")])

@@ -216,6 +216,7 @@ function RowBody({ lines, index, setIndex, batchId, reportYear, user, refresh, n
             <dl className="kv">
               <dt>계산 방법</dt><dd>{METHODS[method]?.long ?? '—'}</dd>
               {cand && method !== 'supplier_specific' && method !== 'hybrid' && <><dt>계수</dt><dd>{cand.name} · {num(cand.kgco2e, 4)} kg CO2e/{cand.unit} · {term(SOURCES, cand.source)}</dd></>}
+              {calc.assumptions?.inputs?.factor_name && <><dt>적용 계수</dt><dd>{calc.assumptions.inputs.factor_name} · {term(SOURCES, calc.assumptions.inputs.factor_source)}{calc.assumptions.inputs.rf_reason && ` · ${calc.assumptions.inputs.rf_reason}`}</dd></>}
               <dt>수량</dt><dd>{num(line.quantity)} {line.unit}</dd>
               <dt>계산식</dt><dd>{calc.assumptions?.formula ?? '—'}</dd>
               <dt>배출량</dt><dd>{tonnes(calc.kgco2e, 3)} t CO2e</dd>
