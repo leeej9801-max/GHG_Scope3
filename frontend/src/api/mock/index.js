@@ -35,6 +35,7 @@ const sampleLines = () => [
   mk(13, '폐기 구매품', 'S-009', 1, '건', 3000000, 'excluded_error', { findings: [{ rule_id: 'Q01_missing_quantity', severity: 'error', message: '필수 수량 정보가 없어 계산에서 제외되었습니다.' }] }),
   mk(14, '시험 장비', 'S-010', 2, '개', 100, 'excluded_error', { period: '2024-01', classification: { category: 'cat2', reason: '고정자산', warnings: [] }, capital: { input: {}, pcf: null }, calculation_errors: ['취득연도와 제품 자료 또는 지출 경로를 확인하세요'] }),
   mk(15, '부품 트럭 운송', 'S-011', 1, '건', 100000, 'needs_naics', { classification: { category: 'cat4', reason: '제3자 운송', warnings: [] }, transport: { input: {}, storage: false } }),
+  mk(17, '출장 항공', 'S-012', 1, '건', 80000, 'needs_naics', { classification: { category: 'cat6', reason: '출장', warnings: [] }, travel: { input: {} } }),
   mk(16, '창고 보관', 'S-011', 1, '건', 50000, 'needs_naics', { classification: { category: 'cat4', reason: '보관', warnings: [] }, transport: { input: {}, storage: true } }),
 ]
 
@@ -67,9 +68,10 @@ const handlers = [
   }],
   ['get', /^\/batches\/(\d+)\/lines$/, (p, id) => ok({ confirmed: Boolean(confirmation?.confirmed), lines: lines(id).filter((l) => !p.status || l.status === p.status) })],
   ['post', /^\/lines\/(\d+)\/classification$/, setClassification],
-  ['get', /^\/factors\/search$/, (p) => p.scope === 'transport' ? ok([{ id: 200, name: '트럭 (합성)', source: 'synthetic', version: 'v1', unit: 'ton.km', kgco2e: 0.192419625, scope: 'transport' }]) : ok([{ id: 100, name: '시험 장비 평균 (합성)', source: 'synthetic', version: 'v1', unit: '개', kgco2e: 7, scope: 'product' }])],
+  ['get', /^\/factors\/search$/, (p) => p.scope === 'travel' ? ok([{ id: 300, name: '항공 Long-haul Economy class', source: 'desnz', version: '2026', unit: 'passenger.km', kgco2e: 0.06926, scope: 'travel' }]) : p.scope === 'hotel' ? ok([{ id: 301, name: '숙박 Korea', source: 'desnz', version: '2026', unit: 'room.night', kgco2e: 55.8, scope: 'hotel' }]) : p.scope === 'transport' ? ok([{ id: 200, name: '트럭 (합성)', source: 'synthetic', version: 'v1', unit: 'ton.km', kgco2e: 0.192419625, scope: 'transport' }]) : ok([{ id: 100, name: '시험 장비 평균 (합성)', source: 'synthetic', version: 'v1', unit: '개', kgco2e: 7, scope: 'product' }])],
   ['post', /^\/lines\/(\d+)\/capital-input$/, saveCapital],
   ['post', /^\/lines\/(\d+)\/transport-input$/, saveTransport],
+  ['post', /^\/lines\/(\d+)\/travel-input$/, saveTravel],
   ['get', /^\/lines\/(\d+)\/capital-factor-confirmation$/, () => ok(null)],
   ['get', /^\/lines\/(\d+)\/form-options$/, formOptions],
   ['post', /^\/lines\/(\d+)\/form$/, chooseForm],
@@ -162,6 +164,21 @@ function setReviewed(l, user) {
   if (['needs_form', 'needs_naics'].includes(l.status)) throw new Error(`${l.status} 상태를 먼저 해소해야 합니다`)
   if (!user?.trim() || l.status === 'excluded_error' || !l.calculation?.assumptions?.complete) throw new Error('미계산·오류·불완전 행은 검토 완료할 수 없습니다')
   l.status = 'reviewed'; l.reviewed_by = user
+}
+
+function saveTravel(_p, id, body) {
+  const l = findLine(id)
+  if (l?.classification?.category !== 'cat6' || !body.user?.trim()) return fail(400, 'Cat.6 행과 확인자가 필요합니다')
+  const hotel = body.kind === 'hotel'
+  const activity = body.method === 'distance_based' || body.method === 'average_data' || (body.method === 'auto' && body.factor_id != null)
+  if (activity && !(hotel ? body.nights > 0 && body.factor_id === 301 : body.distance_km > 0 && body.factor_id === 300)) return fail(400, '입력이 불완전합니다')
+  l.travel = { input: body }
+  l.calculation = !activity ? (l.naics_code ? calc('spend_based', 40000, '예시 지출 추정') : null)
+    : hotel ? calc('average_data', body.nights * (body.rooms || 1) * 55.8, `${body.rooms || 1} 객실 × ${body.nights} 박 × 55.8 kgCO2e`)
+      : calc('distance_based', body.distance_km * (body.persons || 1) * (body.rf ? 0.11704 : 0.06926), `${body.distance_km} km × ${body.persons || 1} 인 × 계수`)
+  l.status = l.calculation ? 'needs_review' : 'needs_naics'
+  confirmation = null
+  return ok({ changed_line_ids: [l.id] })
 }
 
 function saveTransport(_p, id, body) {

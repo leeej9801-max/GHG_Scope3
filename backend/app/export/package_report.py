@@ -16,7 +16,7 @@ def build_report(data, _grouped=False):
     if not _grouped:
         from copy import copy
         sheets = {}
-        for category in ('cat1', 'cat2', 'cat4'):
+        for category in ('cat1', 'cat2', 'cat4', 'cat6'):
             rows = [r for r in data.rows if (r.get('classification') or {}).get('category', 'cat1') == category]
             if not rows and (data.rows or category == 'cat2'):
                 continue
@@ -72,7 +72,7 @@ def build_report(data, _grouped=False):
     summary[0].update({'행 수': len(rows), '배출량 (kgCO2e)': kg_total,
                        '계산 행 수': len(calc_rows), '검토 완료': sum(r.get('status') == 'reviewed' for r in rows),
                        '미결 행 수': sum(r.get('status') != 'reviewed' for r in rows),
-                       '범위': '해당 구매 배치의 Cat.1·2·4 지원범위. 연간 전사 Scope3·외부 검증 완료를 뜻하지 않음'})
+                       '범위': '해당 구매 배치의 Cat.1·2·4·6 지원범위. 연간 전사 Scope3·외부 검증 완료를 뜻하지 않음'})
     warning_count = sum(bool((row.get("classification") or {}).get("warnings")) for row in rows)
     summary[0]["분류 상태"] = f"운송비 부담자 정보 필요 {warning_count}행" if warning_count else ""
     sheets = {SHEET_NAMES["summary"]: summary, SHEET_NAMES["required"]: required,

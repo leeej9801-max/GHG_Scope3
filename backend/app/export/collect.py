@@ -54,6 +54,9 @@ def collect_batch(conn, batch_id: int) -> BatchData | None:
             "SELECT 1 FROM line_input WHERE purchase_line_id=%s AND kind IN ('pcf','hybrid') LIMIT 1", (row["id"],)
         ).fetchone())
         row["line_hash"] = line_hash(conn, row["id"])
+        travel = (row.get("assumptions") or {}).get("inputs") or {}
+        if travel.get("kind") and travel.get("rf_applied"):
+            row["factor_kgco2e"] = travel["factor"]  # 항공 RF 포함 계수를 실제 적용했으므로 재계산 계수값을 맞춘다
         row["classification"] = conn.execute("SELECT classification FROM purchase_line WHERE id=%s", (row["id"],)).fetchone()[0]
     if line_ids:
         evidence = [dict(zip(("id", "line_id", "kind", "created_at", "payload"), r)) for r in conn.execute(

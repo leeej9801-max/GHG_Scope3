@@ -103,9 +103,9 @@ def test_evaluation_api_lists_runs_and_returns_404(monkeypatch):
     assert missing.json() == {"detail": "평가 기록을 찾을 수 없습니다."}
 
 
-def test_all_eleven_migrations_are_ascii_and_sequential():
+def test_all_twelve_migrations_are_ascii_and_sequential():
     migrations = load_migrations(Path(__file__).parents[1] / "db" / "migrations")
-    assert len(migrations) == 11
+    assert len(migrations) == 12
 
 
 def test_store_round_trip_and_newest_first_in_temporary_schema():

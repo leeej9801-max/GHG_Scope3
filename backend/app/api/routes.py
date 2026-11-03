@@ -11,7 +11,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from app.db.connection import conninfo
-from app.pipeline import confirm, review, run, classification, capital, transport
+from app.pipeline import confirm, review, run, classification, capital, transport, travel
 from app.pipeline.forms import form_check
 from app.matching.embedder import OllamaEmbedder
 from app.matching.naics_search import search_naics as find_naics
@@ -46,6 +46,17 @@ class TransportBody(BaseModel):
     user: str = Field(min_length=1)
     mass_t: float | None = None
     distance_km: float | None = None
+    factor_id: int | None = Field(default=None, gt=0)
+
+class TravelBody(BaseModel):
+    kind: Literal['transport','hotel'] = 'transport'
+    method: Literal['auto','distance_based','average_data','spend_based'] = 'auto'
+    user: str = Field(min_length=1)
+    distance_km: float | None = None
+    persons: float | None = None
+    rf: bool = False
+    nights: float | None = None
+    rooms: float | None = None
     factor_id: int | None = Field(default=None, gt=0)
 
 class UserBody(BaseModel):
@@ -193,6 +204,8 @@ def list_lines(batch_id: int, status: str | None = None):
                 output[-1]['capital'] = capital.state(conn, lid)
             if (classification[0] or {}).get('category') == 'cat4':
                 output[-1]['transport'] = {**transport.state(conn, lid), 'storage': transport.is_storage(row[2])}
+            if (classification[0] or {}).get('category') == 'cat6':
+                output[-1]['travel'] = travel.state(conn, lid)
             output[-1]['period'] = conn.execute('SELECT period FROM purchase_line WHERE id=%s', (lid,)).fetchone()[0]
             output[-1]['calculation_errors'] = [r[0]['error'] for r in conn.execute("SELECT payload FROM evidence WHERE purchase_line_id=%s AND kind='calc' AND payload ? 'error' ORDER BY id", (lid,))]
         output_state=confirm.check_confirmation(conn,batch_id)
@@ -201,10 +214,16 @@ def list_lines(batch_id: int, status: str | None = None):
 
 
 @router.get('/factors/search')
-def search_product_factors(q: str = '', scope: Literal['product','transport'] = 'product'):
+def search_product_factors(q: str = '', scope: Literal['product','transport','travel','hotel'] = 'product'):
     def query(conn):
-        rows = conn.execute("SELECT id,name,source,version,unit,kgco2e,scope FROM factor WHERE scope=%s AND name ILIKE %s ORDER BY id DESC LIMIT 200", (scope, '%' + q + '%'))
-        found = [dict(zip(('id','name','source','version','unit','kgco2e','scope'), row)) for row in rows]
+        # 출장 교통은 국내 pkm 계수(transport)를 먼저, 그다음 DESNZ(travel)를 보인다.
+        scopes = ['transport', 'travel'] if scope == 'travel' else [scope]
+        rows = conn.execute("SELECT id,name,source,version,unit,kgco2e,scope,geography,(raw->>'kgco2e_rf_included')::double precision FROM factor WHERE scope=ANY(%s) AND name ILIKE %s ORDER BY (scope IN ('travel','hotel')), id DESC LIMIT 200", (scopes, '%' + q + '%'))
+        found = [dict(zip(('id','name','source','version','unit','kgco2e','scope','geography','kgco2e_rf_included'), row)) for row in rows]
+        if scope in {'travel', 'hotel'}:
+            kind = 'transport' if scope == 'travel' else 'hotel'
+            ok = lambda f: f['kgco2e'] is not None and f['unit'] and travel._unit(f['unit']) in (travel._PKM if kind == 'transport' else travel._NIGHT)
+            return [f for f in found if ok(f)]
         # 운송 계수는 사용 가능한 t·km 계수만 보인다(값 없음·kg.km·pkm 제외).
         return [f for f in found if f['kgco2e'] is not None and transport.normalize_unit(f['unit']) == 't.km'] if scope == 'transport' else found
     return _call(query)
@@ -217,6 +236,10 @@ def capital_input(line_id: int, body: CapitalBody):
 @router.post('/lines/{line_id}/transport-input')
 def transport_input(line_id: int, body: TransportBody):
     return _call(transport.save, line_id, body.model_dump())
+
+@router.post('/lines/{line_id}/travel-input')
+def travel_input(line_id: int, body: TravelBody):
+    return _call(travel.save, line_id, body.model_dump())
 
 @router.get('/lines/{line_id}/capital-factor-confirmation')
 def capital_factor_confirmation(line_id: int, factor_id: int):

@@ -62,6 +62,11 @@ def _factor(conn, factor_id):
 
 def _calculate(conn, line, review, decision, factor, report_year, price_index=None):
     method = decision.method
+    if line.get("category") == "cat6" and method in {"distance_based", "average_data"}:
+        from app.pipeline.travel import calculate
+        result = calculate(conn, line, method, report_year)
+        _evidence(conn, line["id"], "calc", {"method":method,"formula":result.formula,"inputs":result.inputs,"assumptions":result.assumptions,"complete":result.complete,"missing":result.missing})
+        return result
     if method == "supplier_specific":
         data = conn.execute("SELECT payload FROM line_input WHERE purchase_line_id=%s AND kind='pcf'", (line["id"],)).fetchone()[0]
         result = calc_supplier_specific(float(line["quantity"]), line["unit"], float(data["kgco2e"]), data["unit"])
@@ -120,9 +125,10 @@ def run_pipeline(conn, batch_id, embedder, price_index=None):
                                    "transport_party":line["transport_party"], "cost_payer":line["cost_payer"]})
         classification = with_manual(classification, manual_for(conn, line["id"]))
         conn.execute("UPDATE purchase_line SET classification=%s WHERE id=%s", (Jsonb(classification),line["id"]))
-        if classification["category"] not in {"cat1", "cat2", "cat4"}:
+        if classification["category"] not in {"cat1", "cat2", "cat4", "cat6"}:
             conn.execute("UPDATE line_review SET status='excluded_category',reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE purchase_line_id=%s", (line["id"],))
             continue
+        line["category"] = classification["category"]
         category_lines.append(line)
         review = conn.execute("SELECT status,selected_factor_id,form_text,naics_code,reviewed_by,reviewed_at FROM line_review WHERE purchase_line_id=%s", (line["id"],)).fetchone()
         review = dict(zip(("status","selected_factor_id","form_text","naics_code","reviewed_by","reviewed_at"), review))
@@ -179,6 +185,27 @@ def run_pipeline(conn, batch_id, embedder, price_index=None):
                     status = 'reviewed'
                 conn.execute("UPDATE line_review SET status=%s,updated_at=now(),reviewed_by=CASE WHEN %s='reviewed' THEN reviewed_by ELSE NULL END,reviewed_at=CASE WHEN %s='reviewed' THEN reviewed_at ELSE NULL END WHERE purchase_line_id=%s", (status,status,status,line['id']))
                 factor_meta[str(line['id'])] = {}  # Q06/Q07 are Cat.1 product-factor rules
+                continue
+            if classification['category'] == 'cat6':
+                from app.pipeline.travel import ready, state as travel_state
+                from app.methods.decide import Decision
+                record = travel_state(conn, line['id'])['input']
+                preference = record.get('method', 'auto')
+                factor = ready(conn, record)
+                if preference in {'distance_based', 'average_data'}:
+                    if not factor:
+                        raise ValueError('출장 입력(교통: 거리·인원·pkm 계수, 숙박: 박수·객실·객실박 계수)이 불완전합니다: 입력을 고치거나 지출 기반을 선택하세요')
+                    method = 'average_data' if record.get('kind') == 'hotel' else 'distance_based'
+                else:
+                    method = ('average_data' if record.get('kind') == 'hotel' else 'distance_based') if preference == 'auto' and factor else 'spend_based'
+                decision = Decision(method, 'Cat.6: 거리 기반(교통)·객실박(숙박)·지출 기반만 지원. 연료 기반 미지원', [])
+                _evidence(conn, line['id'], 'method', {'method': method, 'reason': decision.reason, 'travel': record})
+                result = _calculate(conn, line, review, decision, factor, year, price_index)
+                status = 'needs_naics' if result is None else 'needs_review'
+                if review['status'] == 'reviewed' and status == 'needs_review':
+                    status = 'reviewed'
+                conn.execute("UPDATE line_review SET status=%s,updated_at=now(),reviewed_by=CASE WHEN %s='reviewed' THEN reviewed_by ELSE NULL END,reviewed_at=CASE WHEN %s='reviewed' THEN reviewed_at ELSE NULL END WHERE purchase_line_id=%s", (status,status,status,line['id']))
+                factor_meta[str(line['id'])] = {}
                 continue
             matched = match_item(line["item_name"], conn=conn, embedder=embedder)
             for candidate in matched.candidates:
