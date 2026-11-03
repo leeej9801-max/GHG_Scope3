@@ -1,0 +1,14 @@
+{
+  "oxygen": {"names": ["산소"], "source": "S019 참고8; e1_official_table.csv"},
+  "nitrogen": {"names": ["질소"], "source": "S019 참고8; e1_official_table.csv"},
+  "hydrogen": {"names": ["수소"], "source": "S019 참고8; e1_official_table.csv"},
+  "argon": {"names": ["아르곤"], "source": "S019 참고8; e1_official_table.csv"},
+  "glass": {"names": ["강화유리", "유리면", "판유리"], "source": "S019 참고8; e1_official_table.csv"},
+  "aluminum": {"names": ["알루미늄 박", "알루미늄 판", "알루미늄 빌렛(A6061, A6063)", "알루미늄주괴(재활용원료)", "알루미늄칩(재활용원료)", "알루미늄화성박"], "source": "S019 참고8; e1_official_table.csv"},
+  "copper": {"names": ["구리"], "source": "S019 참고8; e1_official_table.csv"},
+  "hdpe": {"names": ["고밀도 폴리에틸렌", "고밀도 폴리에틸렌 필름 원지"], "source": "S019 참고8; e1_official_table.csv"},
+  "pcb": {"names": ["경성 인쇄회로기판", "연성 인쇄회로기판"], "source": "S019 참고8; e1_official_table.csv"},
+  "pvc": {"names": [], "source": "S048 및 국가 LCI 제품 계수 대조 범위; ADR0004 결정3; T07 점검"},
+  "sf6": {"names": [], "source": "S019 연결 계수는 공정 계수; 제품 계수 제외; ADR0004"},
+  "wf6": {"names": [], "source": "국가 LCI 및 S048 대조 범위; ADR0004 결정3"}
+}

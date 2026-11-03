@@ -1,0 +1,109 @@
+case_id,truth_id,query,dictionary
+001,oxygen,산소,out
+002,oxygen,산소 가스,out
+003,oxygen,고순도 산소,out
+004,oxygen,O2,in
+005,oxygen,O2 gas,in
+006,oxygen,산소 실린더,out
+007,oxygen,산소가스,out
+008,oxygen,산소 원료,out
+009,oxygen,산소 가스(O₂),out
+010,nitrogen,질소,out
+011,nitrogen,질소 가스,out
+012,nitrogen,고순도 질소,out
+013,nitrogen,N2,in
+014,nitrogen,N2 gas,in
+015,nitrogen,질소 실린더,out
+016,nitrogen,질소가스,out
+017,nitrogen,질소 원료,out
+018,nitrogen,질소 가스(N₂),out
+019,hydrogen,수소,out
+020,hydrogen,수소 가스,out
+021,hydrogen,고순도 수소,out
+022,hydrogen,H2,in
+023,hydrogen,H2 gas,in
+024,hydrogen,수소 실린더,out
+025,hydrogen,수소가스,out
+026,hydrogen,수소 원료,out
+027,hydrogen,수소 가스(H₂),out
+028,argon,아르곤,out
+029,argon,아르곤 가스,out
+030,argon,고순도 아르곤,out
+031,argon,Ar,in
+032,argon,Ar gas,in
+033,argon,아르곤 실린더,out
+034,argon,아르곤가스,out
+035,argon,아르곤 원료,out
+036,argon,Ar 가스,in
+037,glass,유리,out
+038,glass,유리 소재,out
+039,glass,판 유리,out
+040,glass,강화 유리,out
+041,glass,glass,out
+042,glass,유리 원판,out
+043,glass,유리 원료,out
+044,glass,유리 구매,out
+045,glass,유리 자재,out
+046,aluminum,알루미늄,out
+047,aluminum,알루미늄 소재,out
+048,aluminum,알루미늄 판재,out
+049,aluminum,알미늄,out
+050,aluminum,Al 판,out
+051,aluminum,aluminium,out
+052,aluminum,알루미늄 원료,out
+053,aluminum,알루미늄 구매,out
+054,aluminum,알루미늄 자재,out
+055,copper,구리,out
+056,copper,구리 소재,out
+057,copper,구리 원료,out
+058,copper,Cu,out
+059,copper,Cu 소재,out
+060,copper,copper,out
+061,copper,구리 구매,out
+062,copper,구리 자재,out
+063,copper,Cu 원료,out
+064,hdpe,HDPE,in
+065,hdpe,HDPE 소재,in
+066,hdpe,고밀도 폴리에틸렌,out
+067,hdpe,고밀도PE,out
+068,hdpe,고밀도 PE,out
+069,hdpe,HDPE 수지,in
+070,hdpe,고밀도 폴리에틸렌 원료,out
+071,hdpe,고밀도 폴리에틸렌 구매,out
+072,hdpe,HDPE 원료,in
+073,pcb,인쇄회로기판,out
+074,pcb,인쇄 회로 기판,out
+075,pcb,PCB,out
+076,pcb,PCB 구매,out
+077,pcb,PCB 자재,out
+078,pcb,printed circuit board,out
+079,pcb,인쇄회로기판 구매,out
+080,pcb,인쇄회로기판 자재,out
+081,pcb,PCB 기판,out
+082,pvc,PVC,out
+083,pvc,PVC 수지,out
+084,pvc,PVC 소재,out
+085,pvc,폴리염화비닐,out
+086,pvc,폴리염화비닐 수지,out
+087,pvc,폴리염화비닐 원료,out
+088,pvc,PVC 구매,out
+089,pvc,PVC 자재,out
+090,pvc,PVC 원료,out
+091,sf6,SF6,out
+092,sf6,SF6 가스,out
+093,sf6,SF6 실린더,out
+094,sf6,육불화황,out
+095,sf6,육불화황 가스,out
+096,sf6,육불화황 원료,out
+097,sf6,SF6 구매,out
+098,sf6,SF6 자재,out
+099,sf6,SF6 원료,out
+100,wf6,WF6,out
+101,wf6,WF6 가스,out
+102,wf6,WF6 실린더,out
+103,wf6,육불화텅스텐,out
+104,wf6,육불화텅스텐 가스,out
+105,wf6,육불화텅스텐 원료,out
+106,wf6,WF6 구매,out
+107,wf6,WF6 자재,out
+108,wf6,WF6 원료,out
