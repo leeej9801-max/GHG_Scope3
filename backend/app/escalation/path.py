@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Literal, Mapping, Any
 
 from app.methods.decide import Method
+from app.pipeline.transport import is_storage
 
 
 Who = Literal["회사 내부", "공급사"]
@@ -27,6 +28,8 @@ def upgrade_path(line: Mapping[str, Any]) -> Upgrade:
         return Upgrade('supplier_specific', ['해당 제품 생산단계 PCF·단위·문서 출처 확인'], '공급사',
                        'Cat.2 hybrid 미지원. 사람이 확인한 평균 제품 계수 또는 제품 PCF를 사용하세요.')
     if line.get('category') == 'cat4':
+        if is_storage(line.get('item_name')):
+            return Upgrade(None, [], None, 'Cat.4 보관·창고는 지출 기반만 지원합니다(거리 기반 상향 없음).')
         if method == 'spend_based':
             return Upgrade('distance_based', ['화물 질량(t)', '운송 거리(km)', '운송수단 계수'], '회사 내부', 'Cat.4 거리 기반으로 상향합니다. 연료·하이브리드·공급사 특정은 미지원입니다.')
         return Upgrade(None, [], None, 'Cat.4는 거리 기반·지출 기반만 지원합니다.')

@@ -116,3 +116,14 @@ def test_request_list_deduplicates_needs_and_limits_top_n():
         "투입 소재 목록과 물량",
     ]
     assert combined.target_line_count == 1
+
+
+def test_cat4_storage_spend_has_no_distance_upgrade():
+    base = {"current_method": "spend_based", "category": "cat4"}
+    assert upgrade_path({**base, "item_name": "냉동 창고 보관"}).next_method is None
+    assert upgrade_path({**base, "item_name": "트럭 운송"}).next_method == "distance_based"
+
+
+def test_rank_suppliers_accepts_distance_based():
+    rows = [line(1, "a", "distance_based")]
+    assert rank_suppliers(rows, [supplier("a")])[0].score == 50

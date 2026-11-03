@@ -45,7 +45,7 @@ def build_next(data, _grouped=False):
                  for row in data.rows if row["status"] != "reviewed"]
     upgrades = []
     for row in data.rows:
-        path = upgrade_path({"current_method": row.get("method") or "none",
+        path = upgrade_path({"current_method": row.get("method") or "none", 'item_name': row.get('item_name'),
                              'category': (row.get('classification') or {}).get('category'),
                              "hybrid_complete": bool((row.get("assumptions") or {}).get("complete")),
                              "has_domestic_factor": row.get("factor_source") not in (None, ""),

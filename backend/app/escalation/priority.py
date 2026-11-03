@@ -12,6 +12,7 @@ DEFAULT_METHOD_WEIGHTS = {
     "hybrid_complete": 0.2,
     "hybrid_incomplete": 0.5,
     "average_data": 0.5,
+    "distance_based": 0.5,  # Cat.4 거리 기반: average_data와 같은 가정
     "spend_based": 1.0,
 }
 DEFAULT_MATERIAL_WEIGHTS = {"gas": 2.0, "special": 2.0}
