@@ -52,6 +52,9 @@ def _find(rule_id: str, severity: str, line: Mapping[str, Any], message: str, **
 def _missing_quantity(lines, context):
     findings = []
     for line in lines:
+        # Cat.4·6은 장부 수량 열이 아니라 별도 입력(t·km, km·인원, 박·객실)이나 금액으로 계산하므로 제외한다.
+        if line.get("category") in {"cat4", "cat6"}:
+            continue
         value = line.get("quantity")
         try:
             missing = value is None or (isinstance(value, str) and not value.strip()) or float(value) == 0
@@ -179,7 +182,7 @@ def _factor_source_mixed(lines, context):
 
 
 RULES = (
-    Rule("Q01_missing_quantity", "수량 누락", "error", "수량이 없거나 0이면 활동량 계산을 할 수 없습니다.", _missing_quantity),
+    Rule("Q01_missing_quantity", "수량 누락", "error", "수량이 없거나 0이면 활동량 계산을 할 수 없습니다. Cat.4·6은 별도 입력(거리·중량, 출장 입력)으로 계산하므로 제외합니다.", _missing_quantity),
     Rule("Q02_period_out_of_year", "보고 연도 밖", "warning", "보고 기간은 보고 연도에 속해야 합니다.", _period_out_of_year),
     Rule("Q03_duplicate_line", "중복 행", "warning", "동일 구매 내역의 반복 계상은 총량을 부풀릴 수 있습니다.", _duplicate),
     Rule("Q04_supplier_name_variant", "공급사 표기 변형", "warning", "같은 공급사의 표기 변형은 공급사별 집계를 나눌 수 있습니다.", _supplier_variant),

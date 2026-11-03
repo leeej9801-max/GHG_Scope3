@@ -24,10 +24,11 @@ export const ERRORS = {
 export const METHODS = {
   supplier_specific: { label: '협력사 제품 자료', long: '협력사 제품 자료', level: 4, color: 'var(--primary)' },
   hybrid: { label: '협력사 회사 자료', long: '협력사 회사 자료', level: 3, color: 'var(--muted)' },
+  distance_based: { label: '거리 기반', long: '거리 기반 추정', level: 2, color: 'var(--subtle)' },
   average_data: { label: '평균 계수', long: '품목 평균 계수', level: 2, color: 'var(--subtle)' },
   spend_based: { label: '구매액 추정', long: '구매액 추정', level: 1, color: 'var(--border-strong)' },
 }
-export const METHOD_ORDER = ['supplier_specific', 'hybrid', 'average_data', 'spend_based']
+export const METHOD_ORDER = ['supplier_specific', 'hybrid', 'average_data', 'distance_based', 'spend_based']
 
 export const STATUS = {
   excluded_category: { label: '다른 카테고리 · 계산 대상 아님', tone: 'neu' },
@@ -58,6 +59,7 @@ export const MATERIALS = {
 export const SOURCES = {
   keiti_2021: '환경성적표지 평가계수',
   kr_lci: '국가 LCI DB',
+  desnz: '영국 DESNZ 환산계수',
 }
 
 export const BASIS = { part_no: '품번 일치', item_name: '품목명 일치', company: '회사 단위', manual: '직접 연결' }

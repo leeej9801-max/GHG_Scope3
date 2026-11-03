@@ -106,12 +106,12 @@ def calculate(conn, line, method, report_year):
         factor = check_factor(factor_snapshot(conn, record.get('factor_id')), 'hotel')
         quantity, unit = positive(record['nights'], '숙박 박수') * positive(record['rooms'], '객실 수'), 'room.night'
         result = replace(calc_average_data(quantity, unit, float(factor['kgco2e']), unit), method=method)
-        result.inputs.update(nights=record['nights'], rooms=record['rooms'], kind='hotel')
+        result.inputs.update(nights=record['nights'], rooms=record['rooms'], kind='hotel', factor_name=factor['name'], factor_source=factor['source'])
     else:
         factor, applied, reason = applied_factor(conn, record)
         quantity, unit = positive(record['distance_km'], '거리') * positive(record['persons'], '인원'), 'passenger.km'
         result = replace(calc_average_data(quantity, unit, float(factor['kgco2e']), unit), method=method)
-        result.inputs.update(distance_km=record['distance_km'], persons=record['persons'], rf_requested=bool(record.get('rf')), rf_applied=applied, rf_reason=reason, kind='transport')
+        result.inputs.update(distance_km=record['distance_km'], persons=record['persons'], rf_requested=bool(record.get('rf')), rf_applied=applied, rf_reason=reason, kind='transport', factor_name=factor['name'], factor_source=factor['source'])
     dqi = score_dqi(factor, method, False, report_year, completeness='좋음')
     conn.execute("INSERT INTO calc_line (purchase_line_id,method,activity_value,activity_unit,factor_id,kgco2e,dqi,assumptions) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
                  (line['id'], method, quantity, unit, factor['id'], result.kgco2e, Jsonb(dqi),
