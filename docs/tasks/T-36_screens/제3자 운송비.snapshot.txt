@@ -1,0 +1,445 @@
+[p1 "탄소 산정" | space "T36-browser"(5): 1 managed, 0 untracked — p1* "탄소 산정"]
+root
+  container
+    container
+      svg_root
+      text "탄소 산정"
+    text "작업"
+    anchor [ref=1, loc=href:/upload, url=http://127.0.0.1:5173/upload]
+      svg_root
+      text "구매 내역"
+    anchor [ref=2, loc=href:/review, url=http://127.0.0.1:5173/review]
+      svg_root
+      text "검토"
+    anchor [ref=3, loc=href:/suppliers, url=http://127.0.0.1:5173/suppliers]
+      svg_root
+      text "협력사 자료"
+    text "확인"
+    anchor [ref=4, loc=href:/evaluation, url=http://127.0.0.1:5173/evaluation]
+      svg_root
+      text "실험 결과"
+    container
+      container
+        text "2025"
+        text "년 ·"
+        text "t36-mixed.csv"
+      text "구매 배치 · Cat.1·2·4·5·6 지원"
+      textbox "담당자 이름" [ref=5, loc=css:input[placeholder="담당자 이름"]]
+        text "T36 확인"
+  container
+    container
+      heading
+        text "검토"
+      text "구매 배치 Cat.1·2·4·5·6 · 2025년"
+    container [ref=92]
+      container
+        container
+          text "Cat.1 구매"
+          text "·"
+          text "1"
+          text "행 ·"
+          text "0.030"
+          text "t CO2e · 계산"
+          text "1"
+          text "· 검토"
+          text "1"
+          text "· 미결"
+          text "0"
+        container
+          text "Cat.2 자본재"
+          text "·"
+          text "0"
+          text "행 ·"
+          text "0.000"
+          text "t CO2e · 계산"
+          text "0"
+          text "· 검토"
+          text "0"
+          text "· 미결"
+          text "0"
+        container
+          text "Cat.4 운송·보관"
+          text "·"
+          text "1"
+          text "행 ·"
+          text "0.038"
+          text "t CO2e · 계산"
+          text "1"
+          text "· 검토"
+          text "1"
+          text "· 미결"
+          text "0"
+        container
+          text "Cat.5 폐기물"
+          text "·"
+          text "3"
+          text "행 ·"
+          text "0.016"
+          text "t CO2e · 계산"
+          text "3"
+          text "· 검토"
+          text "3"
+          text "· 미결"
+          text "0"
+        text "Cat.6 출장"
+        text "·"
+        text "2"
+        text "행 ·"
+        text "0.25"
+        text "t CO2e · 계산"
+        text "2"
+        text "· 검토"
+        text "2"
+        text "· 미결"
+        text "0"
+      container
+        container
+          text "Cat.1·2·4·5·6 지원범위 배출량"
+          container
+            text "0.34"
+            text "t CO2e"
+        container "계산 방법별 배출량 구성" [ref=63]
+          container
+            container
+              text "협력사 제품 자료"
+              text "9"
+              text "%"
+            container
+              text "협력사 회사 자료"
+              text "0"
+              text "%"
+            container
+              text "품목 평균 계수"
+              text "74"
+              text "%"
+            text "거리 기반 추정"
+            text "17"
+            text "%"
+            text "구매액 추정"
+            text "0"
+            text "%"
+        container
+          button [ref=64]
+            svg_root
+            text "내보내기"
+            svg_root
+          button [ref=65]
+            svg_root
+            text "확정 완료"
+      container
+        container
+          container
+            button [ref=66]
+              text "전체"
+              text "7"
+            button [ref=67]
+              text "확인 필요"
+              text "0"
+            button [ref=68]
+              text "검토 대기"
+              text "0"
+            button [ref=69]
+              text "검토 완료"
+              text "7"
+          button [ref=70]
+            svg_root
+            text "경고 있는 행"
+            text "0"
+          container
+            svg_root
+            textbox "검색" [ref=71, loc=css:input[placeholder="품목명·협력사 검색"]]
+              text "품목명·협력사 검색"
+          combobox "계산 방법" [ref=72, loc=css:select[aria-label="계산 방법"]]
+            text "계산 방법: 전체"
+        container [ref=73]
+          table
+            table_row
+              table_cell
+                checkbox "전체 선택" [ref=74]
+              table_cell
+                text "#"
+              table_cell
+                text "품목명"
+              table_cell
+                text "협력사"
+              table_cell
+                text "금액"
+              table_cell
+                text "계산 방법"
+              table_cell
+                text "배출량 (t CO2e)"
+              table_cell
+                text "상태"
+              table_cell
+            table_row
+              table_cell
+                checkbox "금 구매 선택" [ref=75]
+              table_cell
+                text "1"
+              table_cell
+                text "금 구매"
+                text "Cat.1 구매"
+              table_cell
+                text "S36"
+              table_cell
+                text "1,000,000"
+              table_cell
+                text "협력사 제품 자료"
+              table_cell
+                text "0.030"
+              table_cell
+                svg_root
+                text "검토 완료"
+              table_cell
+            table_row
+              table_cell
+                checkbox "제3자 운송비 선택" [ref=76]
+              table_cell
+                text "2"
+              table_cell
+                text "제3자 운송비"
+                text "Cat.4 운송·보관"
+              table_cell
+                text "S36"
+              table_cell
+                text "100,000"
+              table_cell
+                text "거리 기반"
+              table_cell
+                text "0.038"
+              table_cell
+                svg_root
+                text "검토 완료"
+              table_cell
+            table_row
+              table_cell
+                checkbox "폐기물 매립 위탁 선택" [ref=77]
+              table_cell
+                text "3"
+              table_cell
+                text "폐기물 매립 위탁"
+                text "Cat.5 폐기물"
+              table_cell
+                text "S36"
+              table_cell
+                text "100,000"
+              table_cell
+                text "평균 계수"
+              table_cell
+                text "0.001"
+              table_cell
+                svg_root
+                text "검토 완료"
+              table_cell
+            table_row
+              table_cell
+                checkbox "폐수 처리 위탁 선택" [ref=78]
+              table_cell
+                text "4"
+              table_cell
+                text "폐수 처리 위탁"
+                text "Cat.5 폐기물"
+              table_cell
+                text "S36"
+              table_cell
+                text "100,000"
+              table_cell
+                text "평균 계수"
+              table_cell
+                text "0.012"
+              table_cell
+                svg_root
+                text "검토 완료"
+              table_cell
+            table_row
+              table_cell
+                checkbox "폐기물 재활용 위탁 선택" [ref=79]
+              table_cell
+                text "5"
+              table_cell
+                text "폐기물 재활용 위탁"
+                text "Cat.5 폐기물"
+              table_cell
+                text "S36"
+              table_cell
+                text "100,000"
+              table_cell
+                text "평균 계수"
+              table_cell
+                text "0.004"
+              table_cell
+                svg_root
+                text "검토 완료"
+              table_cell
+            table_row
+              table_cell
+                checkbox "출장 철도 교통비 선택" [ref=80]
+              table_cell
+                text "6"
+              table_cell
+                text "출장 철도 교통비"
+                text "Cat.6 출장"
+              table_cell
+                text "S36"
+              table_cell
+                text "100,000"
+              table_cell
+                text "거리 기반"
+              table_cell
+                text "0.019"
+              table_cell
+                svg_root
+                text "검토 완료"
+              table_cell
+            table_row
+              table_cell
+                checkbox "출장 숙박비 선택" [ref=81]
+              table_cell
+                text "7"
+              table_cell
+                text "출장 숙박비"
+                text "Cat.6 출장"
+              table_cell
+                text "S36"
+              table_cell
+                text "100,000"
+              table_cell
+                text "평균 계수"
+              table_cell
+                text "0.23"
+              table_cell
+                svg_root
+                text "검토 완료"
+              table_cell
+        container
+          container
+            text "제품 자료"
+            text "→"
+            text "구매액 추정 · 계산·검토·확정과 데이터 품질은 별개입니다"
+          text "1–7"
+          text "/"
+          text "7"
+          text "행"
+          button "이전 쪽" [ref=82, loc=css:button[aria-label="이전 쪽"]]
+            svg_root
+          text "1"
+          text "/"
+          text "1"
+          button "다음 쪽" [ref=83, loc=css:button[aria-label="다음 쪽"]]
+            svg_root
+    dialog
+      container
+        container
+          container
+            text "2"
+            text "번 행"
+            text "· S36"
+          container
+            button "이전 행" [ref=103, loc=css:button[aria-label="이전 행"]]
+              svg_root
+            button "다음 행" [ref=104, loc=css:button[aria-label="다음 행"]]
+              svg_root
+            button "닫기" [ref=105, loc=css:button[aria-label="닫기"]]
+              svg_root
+        heading
+          text "제3자 운송비"
+      container [ref=106]
+        container
+          heading
+            text "상류 운송·보관 계산 자료"
+          container
+            svg_root
+            text "거리 기반(질량 t × 거리 km × 운송수단 계수)과 지출 기반만 지원합니다. 연료 기반·하이브리드·공급사 특정은 미지원이며, 지출 기반은 업종(NAICS)을 ..."
+          container
+            text "계산 방법"
+            combobox [ref=107]
+              text "거리 입력이 완전하면 거리 기반, 아니면 지출 기반"
+          container
+            text "화물 질량 (t)"
+            spinbutton [ref=108]
+              text "2"
+          container
+            text "운송 거리 (km)"
+            spinbutton [ref=109]
+              text "100"
+          container
+            text "운송수단 계수 (t·km)"
+            combobox [ref=110]
+              text "계수 선택"
+          button [ref=111]
+            text "확인 저장·재계산"
+        container
+          heading
+            text "카테고리 분류"
+          unordered_list
+            list_item
+              text "분류 결과"
+            list_item
+              text "Cat.4 운송·보관"
+            list_item
+              text "근거"
+            list_item
+              text "키워드: 운송; 운송 주체: third"
+          container
+            svg_root
+            text "키워드 규칙은 새 단어를 일반화하지 못합니다. 판단 불가 행은 분류에 필요한 입력을 확인하세요."
+        container
+          heading
+            text "분류 직접 수정"
+          combobox "카테고리 직접 선택" [ref=112, loc=css:select[aria-label="카테고리 직접 선택"]]
+            text "Cat.4 운송·보관"
+          textbox "분류 수정 사유" [ref=113, loc=css:textarea[placeholder="수정 사유 (필수)"]]
+            text "수정 사유 (필수)"
+          button [ref=114]
+            text "분류 수정 저장"
+        container
+          heading
+            text "계산 근거"
+          unordered_list
+            list_item
+              text "계산 방법"
+            list_item
+              text "거리 기반 추정"
+            list_item
+              text "수량"
+            list_item
+              text "1"
+              text "건"
+            list_item
+              text "계산식"
+            list_item
+              text "200 t.km × 0.19242 kgCO2e/t.km = 38.4839 kgCO2e"
+            list_item
+              text "배출량"
+            list_item
+              text "0.038"
+              text "t CO2e"
+        container
+          heading
+            text "이 방법을 고른 이유"
+          paragraph
+            text "정확한 자료부터 찾고, 처음 찾은 방법을 씁니다."
+          svg_root
+          text "협력사 제품 자료"
+          text "없음 · 연결된 제품 자료 없음"
+          svg_root
+          text "협력사 회사 자료"
+          text "없음 · 연결된 회사 자료 없음"
+          svg_root
+          text "품목 평균 계수"
+          text "없음 · 맞는 평균 계수를 정하지 못함"
+          svg_root
+          text "구매액 추정"
+          text "없음 · 업종을 정하지 못함"
+        container
+          heading
+            text "연결된 협력사 자료"
+          button [ref=115]
+            text "협력사 자료 보기"
+            svg_root
+          text "연결된 협력사 자료가 없습니다. 협력사 자료 화면에서 자료를 올리거나 연결할 수 있습니다."
+      container
+        button [ref=116]
+          text "취소"
+        button [ref=117]
+          text "검토 완료됨"
