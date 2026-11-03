@@ -27,7 +27,7 @@ export default function Shell() {
           </div>
         ))}
         <div className="foot">
-          {batch ? <><b>{batch.report_year}년 · {batch.source_name}</b><span>구매 배치 · Cat.1·2·4 지원</span></> : <b>구매 내역을 올려 주세요</b>}
+          {batch ? <><b>{batch.report_year}년 · {batch.source_name}</b><span>구매 배치 · Cat.1·2·4·5·6 지원</span></> : <b>구매 내역을 올려 주세요</b>}
           <label className="input">
             <input value={user} onChange={(e) => setUser(e.target.value)} placeholder="담당자 이름" aria-label="담당자 이름" />
           </label>
