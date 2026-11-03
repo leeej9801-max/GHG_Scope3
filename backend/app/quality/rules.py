@@ -53,7 +53,7 @@ def _missing_quantity(lines, context):
     findings = []
     for line in lines:
         # Cat.4·6은 장부 수량 열이 아니라 별도 입력(t·km, km·인원, 박·객실)이나 금액으로 계산하므로 제외한다.
-        if line.get("category") in {"cat4", "cat6"}:
+        if line.get("category") in {"cat4", "cat5", "cat6"}:
             continue
         value = line.get("quantity")
         try:

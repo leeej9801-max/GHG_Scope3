@@ -105,7 +105,7 @@ function ReviewBody({ batch }) {
       <Toolbar title="검토" sub={`구매 배치 Cat.1·2·4 · ${batch.report_year}년`} />
       <div className="body" style={{ gap: 0 }}>
         <ErrorNotice error={error} />
-        <div className="row" style={{ gap: 24, marginBottom: 16 }}>{['cat1','cat2','cat4','cat6'].map(category => {
+        <div className="row" style={{ gap: 24, marginBottom: 16 }}>{['cat1','cat2','cat4','cat5','cat6'].map(category => {
           const subset = all.filter(l => l.classification?.category === category)
           return <span key={category} className="sm">{CATEGORIES[category]} · {subset.length}행 · {tonnes(subset.reduce((sum, l) => sum + Number(calcOf(l)?.kgco2e ?? 0), 0))} t CO2e · 계산 {subset.filter(l => calcOf(l)).length} · 검토 {subset.filter(l => l.status === 'reviewed').length} · 미결 {subset.filter(l => l.status !== 'reviewed').length}</span>
         })}</div>

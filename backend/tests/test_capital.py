@@ -22,7 +22,7 @@ def setup(conn, tmp_path, monkeypatch):
     with path.open('w', encoding='utf8', newline='') as f:
         writer = csv.writer(f)
         writer.writerow(['line_id','item_name','quantity','unit','amount','currency','supplier_id','period','fixed_asset'])
-        for i, (item, fixed) in enumerate([('부품','N'),('장비','Y'),('장비 평균','Y'),('장비 지출','Y'),('폐기물 처리','N')]):
+        for i, (item, fixed) in enumerate([('부품','N'),('장비','Y'),('장비 평균','Y'),('장비 지출','Y'),('통근 버스','N')]):
             writer.writerow([i,item,2,'개',100,'USD',str(i),'2024-01',fixed])
     batch = run.import_lines(conn, path, 'cat1', 2024)
     ids = [r[0] for r in conn.execute('SELECT id FROM purchase_line WHERE batch_id=%s ORDER BY id', (batch,))]
