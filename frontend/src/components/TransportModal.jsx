@@ -22,7 +22,7 @@ export default function TransportModal({ batchId, onDone, close }) {
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
   return (
-    <Modal title="협력사 운송 정보 확인" sub="저장 후 카테고리를 분류하고 Cat.1 배출량을 계산합니다."
+    <Modal title="협력사 운송 정보 확인" sub="저장 후 카테고리를 분류하고 Cat.1·2·4·5·6 배출량을 계산합니다."
       onClose={() => { if (!busy) close() }} footer={<>
         <button type="button" className="btn ghost" disabled={busy} onClick={close}>닫기</button>
         <button type="button" className="btn pri" disabled={!rows || busy} onClick={save}>{busy ? '분류·계산 중…' : '저장하고 분류·계산'}</button>
