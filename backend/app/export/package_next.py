@@ -9,7 +9,7 @@ def build_next(data, _grouped=False):
     if not _grouped:
         from copy import copy
         sheets = {}
-        for category in ('cat1','cat2','cat4'):
+        for category in ('cat1','cat2','cat4','cat6'):
             rows = [r for r in data.rows if (r.get('classification') or {}).get('category', 'cat1') == category]
             if not rows and (data.rows or category == 'cat2'):
                 continue

@@ -18,6 +18,10 @@ def build_verifier(data):
                         "kgCO2e": row["kgco2e"], "계산식": (row.get("assumptions") or {}).get("formula"),
                         **{f"DQI {dimension}": (row.get("dqi") or {}).get(dimension, {}).get("grade")
                            for dimension in ("시간", "지리", "기술", "완전성", "신뢰성")},
+                        "출장 구분": ((row.get("assumptions") or {}).get("inputs") or {}).get("kind"),
+                        "RF 요청": ((row.get("assumptions") or {}).get("inputs") or {}).get("rf_requested"),
+                        "RF 적용": ((row.get("assumptions") or {}).get("inputs") or {}).get("rf_applied"),
+                        "RF 비고": ((row.get("assumptions") or {}).get("inputs") or {}).get("rf_reason"),
                         "상태": row["status"], "검토자": row["reviewed_by"], "검토 시각": row["reviewed_at"], "입력 해시": row["line_hash"],
                         "미제출 사유": row.get("missing_reason"), "사유 기록자": row.get("missing_reason_by"),
                         "사유 기록 시각": row.get("missing_reason_at"), "사유 출처": row.get("missing_reason_source")})
