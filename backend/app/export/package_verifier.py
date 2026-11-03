@@ -27,7 +27,7 @@ def build_verifier(data):
                         "사유 기록 시각": row.get("missing_reason_at"), "사유 출처": row.get("missing_reason_source")})
         assumptions = row.get("assumptions") or {}
         inputs = assumptions.get("inputs") or {}
-        distance = row.get("method") == "distance_based" or "treatment" in inputs  # Cat.5 폐기물은 입력 처리량을 쓴다
+        distance = row.get("method") == "distance_based" or "treatment" in inputs or inputs.get("kind") == "hotel"
         quantity, unit = (row["activity_value"], row["activity_unit"]) if distance else (row["quantity"], row["unit"])
         formula_ready = row.get("method") in {"average_data", "supplier_specific", "distance_based"} and quantity is not None and row.get("factor_kgco2e") is not None
         recalc.append({"행 ID": row["id"], "수량": quantity if formula_ready else None,

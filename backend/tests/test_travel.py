@@ -95,7 +95,7 @@ def test_mixed_exports_and_confirmation(pipeline_db, tmp_path, monkeypatch):
     hotel = factor(conn, '한국', 'room.night', 55.8, 'hotel')
     review.input_supplier(conn, ids[0], 'pcf', {'kgco2e': 3, 'unit': '개'})
     travel.save(conn, ids[2], {'user': 't', 'kind': 'transport', 'distance_km': 1000, 'persons': 2, 'factor_id': air})
-    travel.save(conn, ids[3], {'user': 't', 'kind': 'hotel', 'nights': 3, 'factor_id': hotel})
+    travel.save(conn, ids[3], {'user': 't', 'kind': 'hotel', 'nights': 3, 'rooms': 2, 'factor_id': hotel})
     for lid in (ids[1], ids[4], ids[5], ids[6]):
         review.choose_naics(conn, lid, '123')
     run.run_pipeline(conn, batch, object())
@@ -105,7 +105,7 @@ def test_mixed_exports_and_confirmation(pipeline_db, tmp_path, monkeypatch):
     assert confirm.check_confirmation(conn, batch)['confirmed']
     data = collect_batch(conn, batch)
     summary = {r['카테고리']: r['배출량 (kgCO2e)'] for r in build_report(data)['요약']}
-    assert summary['cat6'] == pytest.approx(138.52 + 167.4 + 3 * 50)
+    assert summary['cat6'] == pytest.approx(138.52 + 334.8 + 3 * 50)
     total = conn.execute("SELECT sum(c.kgco2e) FROM calc_line c JOIN line_review r ON r.purchase_line_id=c.purchase_line_id WHERE r.status<>'excluded_category'").fetchone()[0]
     assert sum(summary.values()) == pytest.approx(total)
 
@@ -134,6 +134,10 @@ def test_mixed_exports_and_confirmation(pipeline_db, tmp_path, monkeypatch):
     ver = client.get(f'/batches/{batch}/export?package=verifier&format=json').json()
     rec = next(r for r in ver['재계산입력'] if r['행 ID'] == ids[2])
     assert (rec['수량'], rec['단위'], rec['계수값']) == (2000, 'passenger.km', 0.06926)
+    hotel_rec = next(r for r in ver['재계산입력'] if r['행 ID'] == ids[3])
+    assert (hotel_rec['수량'], hotel_rec['단위'], hotel_rec['계수값']) == (6, 'room.night', 55.8)
+    for row in (rec, hotel_rec):
+        assert row['수량'] * row['계수값'] == pytest.approx(row['저장 결과 (kgCO2e)'])
     # rf change then hotel change each invalidate confirmation
     travel.save(conn, ids[2], {'user': 't', 'kind': 'transport', 'distance_km': 1000, 'persons': 2, 'factor_id': air, 'rf': True})
     assert not confirm.check_confirmation(conn, batch)['confirmed']

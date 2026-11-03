@@ -18,8 +18,11 @@ export default function TravelInputs({ line, user, save, busy }) {
   const activity = method !== 'spend_based'
   useEffect(() => {
     if (!activity) return
+    let active = true
     api.get('/factors/search', { params: { q: '', scope: kind === 'hotel' ? 'hotel' : 'travel' } })
-      .then(r => { setFactors(r.data); setError('') }).catch(() => setError('계수 목록을 불러오지 못했습니다'))
+      .then(r => { if (active) { setFactors(r.data); setError('') } })
+      .catch(() => { if (active) setError('계수 목록을 불러오지 못했습니다') })
+    return () => { active = false }
   }, [activity, kind])
   const ready = !activity || (factor && (kind === 'hotel' ? Number(nights) > 0 && Number(rooms) > 0 : Number(distance) > 0 && Number(persons) > 0))
   const body = () => ({
@@ -32,7 +35,7 @@ export default function TravelInputs({ line, user, save, busy }) {
   return <section className="stack" style={{ gap: 8 }}>
     <h3 className="h3">출장 계산 자료</h3>
     <Notice>한 행에는 교통 또는 숙박 중 하나만 입력합니다. 입력이 없으면 지출 기반(업종 NAICS 직접 선택)으로 추정합니다. 계수는 영국 DESNZ 값이라 지리 품질이 낮게 표시됩니다.</Notice>
-    <label>입력 유형<select className="input" value={kind} onChange={e => { setKind(e.target.value); setFactor('') }}>
+    <label>입력 유형<select className="input" value={kind} onChange={e => { setKind(e.target.value); setFactor(''); setFactors([]); setError('') }}>
       <option value="transport">교통 (거리 × 인원 × 계수)</option>
       <option value="hotel">숙박 (객실 × 박 × 국가 계수)</option>
     </select></label>

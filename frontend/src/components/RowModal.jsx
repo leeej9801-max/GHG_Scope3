@@ -20,7 +20,8 @@ function reasonSteps(line, method) {
     { id: 'hybrid', title: '협력사 회사 자료',
       no: line.classification?.category === 'cat2' ? 'Cat.2 hybrid 미지원' : link?.kind === 'company' ? `연결됨 · ${blocked ?? '계산에 필요한 항목이 부족'}해서 쓰지 못함` : '연결된 회사 자료 없음',
       yes: '회사 자료와 투입 소재로 계산' },
-    { id: 'average_data', title: '품목 평균 계수', no: '맞는 평균 계수를 정하지 못함', yes: '평균 계수로 계산' },
+    ...(line.classification?.category === 'cat4' || line.classification?.category === 'cat6' ? [{ id: 'distance_based', title: '거리 기반', no: '거리 기반 입력이 완전하지 않음', yes: '입력 활동량과 거리 기반 계수로 계산' }] : []),
+    { id: 'average_data', title: line.travel?.input?.kind === 'hotel' ? '숙박 평균 계수' : '품목 평균 계수', no: '맞는 평균 계수를 정하지 못함', yes: '평균 계수로 계산' },
     { id: 'spend_based', title: '구매액 추정', no: '업종을 정하지 못함', yes: '구매액과 업종 계수로 계산' },
   ]
   const at = steps.findIndex((s) => s.id === method)
@@ -217,7 +218,7 @@ function RowBody({ lines, index, setIndex, batchId, reportYear, user, refresh, n
           <h3 className="h3" style={{ marginBottom: 4 }}>계산 근거</h3>
           {calc ? (
             <dl className="kv">
-              <dt>계산 방법</dt><dd>{METHODS[method]?.long ?? '—'}</dd>
+              <dt>계산 방법</dt><dd>{method === 'average_data' && calc.assumptions?.inputs?.kind === 'hotel' ? '숙박 평균 계수' : METHODS[method]?.long ?? '—'}</dd>
               {cand && method !== 'supplier_specific' && method !== 'hybrid' && <><dt>계수</dt><dd>{cand.name} · {num(cand.kgco2e, 4)} kg CO2e/{cand.unit} · {term(SOURCES, cand.source)}</dd></>}
               {calc.assumptions?.inputs?.factor_name && <><dt>적용 계수</dt><dd>{calc.assumptions.inputs.factor_name} · {term(SOURCES, calc.assumptions.inputs.factor_source)}{calc.assumptions.inputs.rf_reason && ` · ${calc.assumptions.inputs.rf_reason}`}</dd></>}
               <dt>수량</dt><dd>{num(line.quantity)} {line.unit}</dd>
