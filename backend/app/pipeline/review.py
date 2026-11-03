@@ -14,7 +14,7 @@ def _line(conn, line_id):
 
 def _invalidate_line(conn, line_id, status):
     conn.execute("DELETE FROM calc_line WHERE purchase_line_id=%s", (line_id,))
-    conn.execute("UPDATE line_review SET status=CASE WHEN EXISTS (SELECT 1 FROM purchase_line WHERE id=%s AND classification->>'category' NOT IN ('cat1','cat2','cat4','cat6')) THEN 'excluded_category' ELSE %s END,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE purchase_line_id=%s", (line_id,status,line_id))
+    conn.execute("UPDATE line_review SET status=CASE WHEN EXISTS (SELECT 1 FROM purchase_line WHERE id=%s AND classification->>'category' NOT IN ('cat1','cat2','cat4','cat5','cat6')) THEN 'excluded_category' ELSE %s END,reviewed_by=NULL,reviewed_at=NULL,updated_at=now() WHERE purchase_line_id=%s", (line_id,status,line_id))
 
 
 def _top_candidate(conn, line_id):

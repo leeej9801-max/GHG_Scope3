@@ -33,6 +33,10 @@ def upgrade_path(line: Mapping[str, Any]) -> Upgrade:
         if method == 'spend_based':
             return Upgrade('distance_based', ['화물 질량(t)', '운송 거리(km)', '운송수단 계수'], '회사 내부', 'Cat.4 거리 기반으로 상향합니다. 연료·하이브리드·공급사 특정은 미지원입니다.')
         return Upgrade(None, [], None, 'Cat.4는 거리 기반·지출 기반만 지원합니다.')
+    if line.get('category') == 'cat5':
+        if method == 'spend_based':
+            return Upgrade('average_data', ['폐기물 종류별 처리량(kg·ton·m3)', '처리 방법(재활용·소각·매립)', '종류·처리별 계수'], '처리업체 인계서', 'Cat.5 폐기물 종류·처리별 계수(평균 데이터)로 상향합니다.')
+        return Upgrade(None, [], None, 'Cat.5는 폐기물 종류·처리별 계수와 지출 기반만 지원합니다.')
     if line.get('category') == 'cat6':
         if method == 'spend_based':
             return Upgrade('distance_based', ['이동 거리(km)', '인원', '교통 계수(pkm) 또는 숙박 박수·객실·숙박 계수'], '회사 내부', 'Cat.6 거리(교통)·객실박(숙박) 기반으로 상향합니다. 연료 기반은 미지원입니다.')

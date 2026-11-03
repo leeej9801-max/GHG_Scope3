@@ -17,7 +17,7 @@ def blockers(conn, batch_id):
         "SELECT p.id,p.classification->>'category',p.period,b.report_year,r.status,c.kgco2e,c.assumptions "
         "FROM purchase_line p JOIN import_batch b ON b.id=p.batch_id JOIN line_review r ON r.purchase_line_id=p.id "
         "LEFT JOIN LATERAL (SELECT kgco2e,assumptions FROM calc_line WHERE purchase_line_id=p.id ORDER BY id DESC LIMIT 1) c ON true WHERE p.batch_id=%s", (batch_id,)):
-        if category not in {'cat1','cat2','cat4','cat6'}:
+        if category not in {'cat1','cat2','cat4','cat5','cat6'}:
             continue
         invalid = kg is None or not (assumptions or {}).get('complete')
         invalid = invalid or (category == 'cat2' and not year_ready(period, year, state(conn, lid)['input']))
@@ -62,6 +62,11 @@ def line_hash(conn,line_id):
         transport = transport_state(conn, line_id)
         body['transport'] = transport
         body['transport_factor'] = factor_snapshot(conn, transport['input'].get('factor_id'))
+    if (classification_inputs[3] or {}).get('category') == 'cat5':
+        from app.pipeline.waste import state as waste_state, _snapshot
+        waste = waste_state(conn, line_id)
+        body['waste'] = waste
+        body['waste_factor'] = _snapshot(conn, waste['input'].get('factor_id'))
     if (classification_inputs[3] or {}).get('category') == 'cat6':
         from app.pipeline.travel import state as travel_state, _is_air
         from app.pipeline.capital import factor_snapshot

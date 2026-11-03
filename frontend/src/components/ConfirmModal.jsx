@@ -57,7 +57,7 @@ export default function ConfirmModal({ batch, lines, totalKg, user, onView, onDo
       </>}>
       <ErrorNotice error={error} />
       <Notice>이 파일의 Cat.1·2·4 지원범위를 배치 전체로 확정합니다. 연간 전사 Scope3 또는 외부 검증 완료가 아닙니다.</Notice>
-      {['cat1','cat2','cat4','cat6'].map(category => {
+      {['cat1','cat2','cat4','cat5','cat6'].map(category => {
         const subset = lines.filter(l => l.classification?.category === category)
         return <div className="sm" key={category}>{category} · {subset.length}행 · {tonnes(subset.reduce((sum, l) => sum + Number(calcOf(l)?.kgco2e ?? 0), 0))} t CO2e · 계산 {subset.filter(l => l.calculation).length} · 검토 {subset.filter(l => l.status === 'reviewed').length} · 미결 {subset.filter(l => l.status !== 'reviewed').length}</div>
       })}

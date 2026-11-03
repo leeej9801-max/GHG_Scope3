@@ -3,7 +3,7 @@
 CATEGORIES = {"cat1", "cat2", "cat3", "cat4", "cat5", "cat6", "cat7", "scope12", "undecided"}
 # S002 Cat.4 p.49: purchased transport services (택배: Korean synonym).
 # S002 Cat.5 p.72: solid waste AND wastewater treatment.
-THEORY_KEYWORDS = {"cat4": ("택배",), "cat5": ("폐수 처리",)}
+THEORY_KEYWORDS = {"cat4": ("택배",), "cat5": ("폐수 처리", "소각", "매립", "폐수", "위탁처리")}  # cat5 소각·매립: 폐기물 처리 방법(S001 Cat.5 처리 활동)
 KEYWORDS = {
     "cat4": ("운송", "화물", "보관", *THEORY_KEYWORDS["cat4"]),
     "cat5": ("폐기물", *THEORY_KEYWORDS["cat5"]),

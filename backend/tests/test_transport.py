@@ -120,7 +120,7 @@ def test_distance_spend_storage_and_mixed_exports(pipeline_db, tmp_path, monkeyp
     assert confirm.check_confirmation(conn, batch)['confirmed']
     transport.save(conn, ids[2], {**base, 'factor_id': truck, 'distance_km': 300})
     assert not confirm.check_confirmation(conn, batch)['confirmed']
-    classification.set_manual(conn, ids[2], 'cat5', '품목 재분류', 't')
+    classification.set_manual(conn, ids[2], 'cat7', '품목 재분류', 't')
     run.run_pipeline(conn, batch, object())
     assert not conn.execute("SELECT 1 FROM calc_line WHERE purchase_line_id=%s", (ids[2],)).fetchone()
 
